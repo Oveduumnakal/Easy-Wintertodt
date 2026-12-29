@@ -33,6 +33,7 @@ import java.awt.FontFormatException;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.font.FontRenderContext;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
@@ -117,6 +118,9 @@ final class PanelPainter
 
 	/** The most room a floating card gives its texts. */
 	private static final double FLOAT_ROOM = 92;
+
+	/** The width of the red potion shown when none is carried. */
+	private static final double NO_POTION_W = 20;
 
 	/** The seconds a full countdown bar stands for, the game's wait between rounds. */
 	private static final int COUNTDOWN_FULL = 60;
@@ -354,18 +358,33 @@ final class PanelPainter
 
 		String line = m.getResult()
 			.isEmpty() ? m.getLine() : m.getResult();
-		Font titleFont = fit(m.getTitle(), medium, 13f, 10f, room);
+		double top = m.isNoPotion() ? room - NO_POTION_W - 4 : room;
+		Font titleFont = fit(m.getTitle(), medium, 13f, 10f, top);
 		boolean numberUp = width(line, size(regular, 9.5f)) > room - numberRoom
-			&& width(m.getTitle(), titleFont) <= room - numberRoom;
+			&& width(m.getTitle(), titleFont) <= top - numberRoom;
 
-		double titleRoom = numberUp ? room - numberRoom : room;
+		double titleRoom = numberUp ? top - numberRoom : top;
 		text(g, clip(m.getTitle(), titleFont, titleRoom), TEXT_LEFT, 22, titleFont, TEXT);
 
 		double lineRoom = numberUp ? room : room - numberRoom;
 		Font lineFont = fit(line, regular, 11f, 8.5f, lineRoom);
 		Color lineColor = m.isSecured() ? GREEN : SUB;
 		text(g, clip(line, lineFont, lineRoom), TEXT_LEFT, 38, lineFont, lineColor);
-		textRight(g, number, RIGHT, numberUp ? 22 : 38, numberFont, color(m.getTone()));
+		textRight(g, number, numberUp ? TEXT_LEFT + top : RIGHT, numberUp ? 22 : 38, numberFont, color(m.getTone()));
+		if (m.isNoPotion())
+			noPotion(g);
+	}
+
+	/** The potion that is missing, framed like a missing item between rounds but red. */
+	private void noPotion(Graphics2D g)
+	{
+		Shape frame = new RoundRectangle2D.Double(RIGHT - NO_POTION_W, 7, NO_POTION_W, 19, 7, 7);
+		g.setColor(alpha(color(Tone.DANGER), 60));
+		g.fill(frame);
+		g.setColor(color(Tone.DANGER));
+		g.setStroke(new BasicStroke(1.2f));
+		g.draw(frame);
+		icon(g, PanelIcon.POTION, RIGHT - NO_POTION_W / 2, 16.5, 0.5, 1f);
 	}
 
 	private void ring(Graphics2D g, double solid, double faint, boolean secured)

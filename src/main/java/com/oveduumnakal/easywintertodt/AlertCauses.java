@@ -42,6 +42,8 @@ final class AlertCauses
 
 	private boolean startSounded;
 
+	private boolean potionChecked;
+
 	/**
 	 * Takes one tick's facts.
 	 *
@@ -56,6 +58,9 @@ final class AlertCauses
 		Set<AlertCause> due = EnumSet.noneOf(AlertCause.class);
 		if (lowWarmthBegan(s, a))
 			due.add(AlertCause.LOW_WARMTH);
+
+		if (beganWithoutPotion(s, a))
+			due.add(AlertCause.NO_POTION);
 
 		if (fletchingEnded(s, a))
 			due.add(AlertCause.FLETCHED_ENOUGH);
@@ -81,6 +86,19 @@ final class AlertCauses
 		fletchTicks = 0;
 		chopping = false;
 		startSounded = false;
+		potionChecked = false;
+	}
+
+	/** Looked at once a round, so drinking the last dose later on makes no sound. */
+	private boolean beganWithoutPotion(RoundSnapshot s, Advice a)
+	{
+		if (s.getPhase() == RoundPhase.UNKNOWN)
+			return false;
+
+		boolean first = !potionChecked;
+		potionChecked = s.getPhase() == RoundPhase.ACTIVE;
+
+		return potionChecked && first && a.isNoPotion();
 	}
 
 	private boolean lowWarmthBegan(RoundSnapshot s, Advice a)

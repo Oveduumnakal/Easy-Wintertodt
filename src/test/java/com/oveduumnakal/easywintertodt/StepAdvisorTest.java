@@ -153,30 +153,119 @@ public class StepAdvisorTest
 				.build(), Step.FEED, "Feed", "3 left", Target.MY_BRAZIER);
 	}
 
-	/** A knife lost after the first points is the only crate shown, and only when it is needed. */
+	/** Without a knife the round is played with plain roots; a knife found later brings the fletching back. */
 	@Test
-	public void knifeMissingAfterFirstPoints()
+	public void withoutAKnifeRootsAreFedPlain()
 	{
-		RoundSnapshot s = Snapshots.holding(25, 10, 0)
+		RoundSnapshot s = Snapshots.holding(25, 24, 0)
 				.toBuilder()
 				.knife(false)
-				.hammer(false)
 				.build();
-		check(s, Step.CHOP, "Chop", "15 left", Target.ROOTS);
-		check(s.toBuilder()
-				.roots(20)
-				.freeSlots(1)
-				.build(), Step.CHOP, "Chop", "1 left", Target.ROOTS);
-		Advice full = advise(s.toBuilder()
-				.roots(24)
+		check(s, Step.CHOP, "Chop", "1 left", Target.ROOTS);
+		RoundSnapshot full = s.toBuilder()
+				.roots(25)
 				.freeSlots(0)
-				.build());
-		assertEquals(Step.MAKE_SPACE, full.getStep());
-		assertEquals("Feed or drop 1", full.getHint());
-		check(s.toBuilder()
-				.roots(23)
-				.freeSlots(1)
-				.build(), Step.GET, "Get a knife", "", Target.CRATE_KNIFE);
+				.build();
+		check(full, Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		check(full.toBuilder()
+				.knife(true)
+				.build(), Step.FLETCH, "Fletch", "15 left", Target.BAG_FLETCH);
+	}
+
+	/** "XP only" comes sooner with plain roots only, and goes again when a knife makes the goal possible. */
+	@Test
+	public void xpOnlyCountsTheMissingKnife()
+	{
+		RoundSnapshot s = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.doses(0)
+				.secondsLeft(120)
+				.build();
+		assertFalse(advise(s).isXpOnly());
+		assertTrue(advise(s.toBuilder()
+				.knife(false)
+				.build()).isXpOnly());
+		assertFalse(advise(s).isXpOnly());
+	}
+
+	/** With no brazier lit and the tool missing, waiting gets nowhere, so the tool is fetched. */
+	@Test
+	public void fetchesTheToolWhenNoBrazierIsLit()
+	{
+		RoundSnapshot out = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.otherBrazierLit(false)
+				.tinderbox(false)
+				.build();
+		check(out, Step.GET, "Get a tinderbox", "", Target.CRATE_TINDERBOX);
+		assertEquals("Drop 1 item", advise(out).getHint());
+		assertEquals(Step.WAIT_BRAZIER, advise(out.toBuilder()
+				.myPyromancerDown(true)
+				.doses(0)
+				.build()).getStep());
+
+		RoundSnapshot broken = out.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.tinderbox(true)
+				.hammer(false)
+				.kindling(20)
+				.freeSlots(5)
+				.build();
+		check(broken, Step.GET, "Get a hammer", "", Target.CRATE_HAMMER);
+		assertEquals("", advise(broken).getHint());
+
+		advisor.reset();
+		RoundSnapshot otherLit = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.tinderbox(false)
+				.build();
+		assertEquals(Step.WAIT_BRAZIER, advise(otherLit).getStep());
+		tick += 20;
+		assertEquals(Step.MOVE_BRAZIER, advise(otherLit).getStep());
+	}
+
+	/** Cold in the safe area with a full bag stays a danger and says what to drop. */
+	@Test
+	public void coldWithAFullBag()
+	{
+		RoundSnapshot cold = Snapshots.holding(100, 25, 0)
+				.toBuilder()
+				.warmth(20)
+				.doses(0)
+				.inSafeArea(true)
+				.build();
+		Advice advice = advise(cold);
+		assertEquals(Step.MAKE_SPACE, advice.getStep());
+		assertEquals(Tone.DANGER, advice.getTone());
+		assertEquals("20%", advice.getNumber());
+		assertEquals("Drop 2 roots", advice.getHint());
+		assertEquals("Drop 1 root", advise(cold.toBuilder()
+				.herbs(1)
+				.build()).getHint());
+	}
+
+	/** Cold between rounds asks to warm up first, as long as there is something to warm up with. */
+	@Test
+	public void coldBetweenRounds()
+	{
+		RoundSnapshot cold = Snapshots.active()
+				.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.warmth(20)
+				.build();
+		check(cold, Step.DRINK, "Drink potion", "20%", Target.BAG_POTION);
+		assertEquals(Step.DRINK, advise(cold.toBuilder()
+				.doses(0)
+				.food(1)
+				.build()).getStep());
+		assertEquals(Step.PREP, advise(cold.toBuilder()
+				.doses(0)
+				.build()).getStep());
+		assertEquals(Step.READY, advise(cold.toBuilder()
+				.warmth(90)
+				.build()).getStep());
 	}
 
 	/** Before the first points every missing crate is outlined; afterwards only the one in the way. */
@@ -293,7 +382,7 @@ public class StepAdvisorTest
 				.myPyromancerDown(true)
 				.doses(0)
 				.build());
-		assertTrue(down.getOutlines().isEmpty());
+		assertFalse(down.getOutlines().contains(Target.MY_BRAZIER));
 	}
 
 	/** With the brazier cues off nothing suggests fixing; a lit brazier is offered instead. */
@@ -533,7 +622,6 @@ public class StepAdvisorTest
 				.toBuilder()
 				.phase(RoundPhase.WAITING)
 				.points(612)
-				.warmth(10)
 				.secondsToStart(42)
 				.knife(false)
 				.doses(3)
@@ -826,5 +914,30 @@ public class StepAdvisorTest
 		assertTrue(advise(s.toBuilder()
 				.secondsLeft(66)
 				.build()).isXpOnly());
+	}
+
+	/** The missing potion stays marked after the first points, without taking over the next click. */
+	@Test
+	public void noPotionIsMarkedAllRound()
+	{
+		RoundSnapshot none = Snapshots.active()
+				.toBuilder()
+				.doses(0)
+				.build();
+		Advice advice = advise(none);
+		assertTrue(advice.isNoPotion());
+		assertEquals(Step.CHOP, advice.getStep());
+		assertEquals(EnumSet.of(Target.ROOTS), advice.getTargets());
+		assertEquals(EnumSet.of(Target.CRATE_POTION, Target.HERB_ROOTS), advice.getOutlines());
+
+		assertFalse(advise(Snapshots.active()).isNoPotion());
+		assertFalse(advise(none.toBuilder()
+				.food(1)
+				.build()).isNoPotion());
+
+		settings = settings.toBuilder()
+				.dosesWanted(0)
+				.build();
+		assertFalse(advise(none).isNoPotion());
 	}
 }

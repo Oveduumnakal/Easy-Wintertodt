@@ -86,17 +86,26 @@ final class BagOverlay extends WidgetItemOverlay
 		{
 			if (roles.take(target, itemId))
 			{
-				draw(graphics, itemId, widgetItem);
+				double glow = HighlightStyle.glow(System.currentTimeMillis(), config.glowSpeed(),
+						highlights.isUrgent());
+				draw(graphics, itemId, widgetItem, HighlightStyle.scale(highlights.color(), shown * glow));
+				return;
+			}
+		}
+
+		for (Target target : highlights.outlines())
+		{
+			if (roles.take(target, itemId))
+			{
+				draw(graphics, itemId, widgetItem, HighlightState.outlineColor(target, config.highlightColor()));
 				return;
 			}
 		}
 	}
 
-	private void draw(Graphics2D graphics, int itemId, WidgetItem widgetItem)
+	private void draw(Graphics2D graphics, int itemId, WidgetItem widgetItem, Color color)
 	{
 		Rectangle bounds = widgetItem.getCanvasBounds();
-		double glow = HighlightStyle.glow(System.currentTimeMillis(), config.glowSpeed(), highlights.isUrgent());
-		Color color = HighlightStyle.scale(highlights.color(), shown * glow);
 		if (bounds == null || color.getAlpha() == 0)
 			return;
 

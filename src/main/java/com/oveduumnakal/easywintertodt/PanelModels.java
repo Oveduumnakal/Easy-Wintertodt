@@ -75,6 +75,7 @@ final class PanelModels
 			.showHammer(settings.isNeedHammer())
 			.doses(s.getDoses())
 			.dosesWanted(settings.getDosesWanted())
+			.noPotion(a.isNoPotion())
 			.warmItems(s.getWarmItems())
 			.flashing(stopped)
 			.result(result == null ? "" : result)

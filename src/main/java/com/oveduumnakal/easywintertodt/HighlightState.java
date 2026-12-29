@@ -44,7 +44,7 @@ final class HighlightState
 	/** The colour of low warmth. */
 	static final Color DANGER = new Color(255, 76, 76);
 
-	/** The colour of a second cue, outlined thin with no glow. */
+	/** The colour of the potion mixer, outlined thin with no glow. */
 	static final Color SECOND = new Color(255, 255, 255, 220);
 
 	private Set<Target> targets = Collections.emptySet();
@@ -175,6 +175,19 @@ final class HighlightState
 			default:
 				return false;
 		}
+	}
+
+	/**
+	 * The colour of a second cue: red for what makes the missing potion, like the potion on the panel, else the chosen
+	 * one.
+	 *
+	 * @param target the target
+	 * @param normal the chosen highlight colour
+	 * @return the colour
+	 */
+	static Color outlineColor(Target target, Color normal)
+	{
+		return isSupply(target) ? DANGER : normal;
 	}
 
 	/**

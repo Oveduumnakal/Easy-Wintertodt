@@ -103,6 +103,9 @@ class PanelModel
 	/** Warm items worn. */
 	int warmItems;
 
+	/** Nothing to warm up with is carried in a round, which puts a red potion on the card. */
+	boolean noPotion;
+
 	/** Rewards owed at the reward cart; -1 to leave them out. */
 	@Builder.Default
 	int rewards = -1;

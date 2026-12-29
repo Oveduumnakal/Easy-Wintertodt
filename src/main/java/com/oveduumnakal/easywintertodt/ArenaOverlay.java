@@ -88,8 +88,9 @@ final class ArenaOverlay extends Overlay
 
 		for (Target target : highlights.outlines())
 		{
-			outline(arena.npc(target), HighlightState.SECOND, THIN, 0);
-			outline(arena.object(target), HighlightState.SECOND, THIN, 0);
+			Color second = HighlightState.outlineColor(target, config.highlightColor());
+			outline(arena.npc(target), second, config.outlineWidth(), 0);
+			outline(arena.object(target), second, config.outlineWidth(), 0);
 		}
 
 		return null;

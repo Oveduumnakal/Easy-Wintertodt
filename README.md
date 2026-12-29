@@ -14,6 +14,8 @@ points with as few fletches as possible, and then switches you to burning plain 
   The panel counts how many roots you still need to fletch to reach 500, from your real points and what is in your
   bag. A sound tells you when to stop.
 
+  With no knife the round is played with plain roots instead: chop, feed, repeat.
+
   ![The panel during fletching](docs/panel-fletch.png)
 
 - **Chop and burn after 500**
@@ -66,6 +68,11 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 ### Staying alive and useful
 
+- **No potion**
+
+  Starting a round with no potion and no food plays the danger sound. A red potion stays on the panel, and the potion
+  crate and sprouting roots stay outlined in red, until you have one.
+
 - **Low warmth**
 
   The potion glows red when your warmth gets low, or your food if you have no potion left. The level is worked out from
@@ -75,7 +82,8 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 - **Heal, relight and repair**
 
-  Points you to a downed pyromancer in your corner, and to your brazier when it goes out or breaks.
+  Points you to a downed pyromancer in your corner, and to your brazier when it goes out or breaks. When no brazier is
+  lit and you lack the tinderbox or hammer, it points you to the crate.
 
 ### Sounds
 

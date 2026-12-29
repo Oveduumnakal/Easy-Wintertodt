@@ -96,6 +96,9 @@ final class RoundSimulation
 	final List<Step> steps = new ArrayList<>();
 	boolean everXpOnly;
 
+	/** "XP only" was settled with a knife in the bag, so nothing may take it back. */
+	private boolean xpOnlyForGood;
+
 	private final Random random;
 	private final StepAdvisor advisor = new StepAdvisor();
 	private final RoundForecast forecast = new RoundForecast();
@@ -156,9 +159,13 @@ final class RoundSimulation
 			assertTrue("stopped processing with fuel held", advice.isProcessing());
 		}
 
-		if (everXpOnly)
+		if (xpOnlyForGood)
 			assertTrue("XP only was taken back", advice.isXpOnly());
 
+		if (previous.isXpOnly() && !advice.isXpOnly())
+			assertTrue("XP only was taken back without a knife", snapshot.isKnife());
+
+		xpOnlyForGood |= advice.isXpOnly() && snapshot.isKnife();
 		everXpOnly |= advice.isXpOnly();
 		int size = steps.size();
 		if (!chaos && size >= 2
@@ -427,6 +434,10 @@ final class RoundSimulation
 		else if (advice.getTargets().contains(Target.CRATE_TINDERBOX))
 		{
 			tinderbox = true;
+		}
+		else if (advice.getTargets().contains(Target.CRATE_HAMMER))
+		{
+			hammer = true;
 		}
 	}
 }

@@ -187,4 +187,35 @@ public class AlertCausesTest
 		assertFalse(chopped(Step.CHOP, Activity.FEEDING));
 		assertFalse(chopped(Step.FINISH, Activity.FEEDING));
 	}
+
+	private boolean noPotion(RoundPhase phase, boolean missing)
+	{
+		RoundSnapshot s = FaceFixtures.active()
+			.toBuilder()
+			.phase(phase)
+			.build();
+		Advice a = FaceFixtures.advice(Step.CHOP)
+			.toBuilder()
+			.noPotion(missing)
+			.build();
+
+		return causes.due(s, a, false, 5)
+			.contains(AlertCause.NO_POTION);
+	}
+
+	/** One sound when a round begins without a potion, and none for drinking the last dose during it. */
+	@Test
+	public void startingWithoutAPotionSoundsOnceARound()
+	{
+		assertFalse(noPotion(RoundPhase.WAITING, true));
+		assertTrue(noPotion(RoundPhase.ACTIVE, true));
+		assertFalse(noPotion(RoundPhase.ACTIVE, true));
+		assertFalse(noPotion(RoundPhase.UNKNOWN, true));
+		assertFalse(noPotion(RoundPhase.ACTIVE, true));
+		assertFalse(noPotion(RoundPhase.WAITING, false));
+		assertFalse(noPotion(RoundPhase.ACTIVE, false));
+		assertFalse(noPotion(RoundPhase.ACTIVE, true));
+		assertFalse(noPotion(RoundPhase.WAITING, true));
+		assertTrue(noPotion(RoundPhase.ACTIVE, true));
+	}
 }

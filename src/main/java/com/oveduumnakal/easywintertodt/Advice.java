@@ -60,9 +60,12 @@ class Advice
 	@Builder.Default
 	Set<Target> targets = Collections.emptySet();
 
-	/** Second cues while gathering, outlined thin and white with no glow. */
+	/** Second cues while gathering, outlined with no glow. */
 	@Builder.Default
 	Set<Target> outlines = Collections.emptySet();
+
+	/** A round is on and there is nothing in the bag to warm up with, though the player wants potions. */
+	boolean noPotion;
 
 	/** The points goal is out of reach this round, so plain roots are burned. */
 	boolean xpOnly;

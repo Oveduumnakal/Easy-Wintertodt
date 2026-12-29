@@ -64,6 +64,9 @@ final class StepAdvisor
 	private int fitting = -1;
 
 	private boolean xpOnly;
+
+	/** "XP only" was settled without a knife, so finding one opens the question again. */
+	private boolean xpOnlyWithoutKnife;
 	private boolean scored;
 	private boolean waiting;
 	private boolean lowWarmth;
@@ -81,6 +84,7 @@ final class StepAdvisor
 		fletchClosed = false;
 		fitting = -1;
 		xpOnly = false;
+		xpOnlyWithoutKnife = false;
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
@@ -109,7 +113,7 @@ final class StepAdvisor
 		if (phase == RoundPhase.WAITING)
 		{
 			reset();
-			last = lobby(s, settings).toBuilder()
+			last = lobby(s, settings, level).toBuilder()
 					.lowWarmthLevel(level)
 					.build();
 			return last;
@@ -143,6 +147,7 @@ final class StepAdvisor
 		return advice.toBuilder()
 				.hint(hint)
 				.outlines(secondCues(s, settings, advice))
+				.noPotion(hasNoPotion(s, settings))
 				.xpOnly(xpOnly)
 				.processing(processing)
 				.lowWarmthLevel(level)
@@ -166,7 +171,7 @@ final class StepAdvisor
 			return card(Step.RELIGHT, "Relight brazier", "+" + FIX_POINTS, Tone.ACTION, PanelIcon.TINDERBOX,
 					EnumSet.of(Target.MY_BRAZIER));
 
-		Advice step = processing ? emptyBag(s) : fillBag(s);
+		Advice step = processing ? emptyBag(s, settings) : fillBag(s);
 		return scored ? step : withMissingSupplies(s, settings, step);
 	}
 
@@ -197,6 +202,12 @@ final class StepAdvisor
 
 	private void updateXpOnly(RoundSnapshot s)
 	{
+		if (xpOnlyWithoutKnife && s.isKnife())
+		{
+			xpOnly = false;
+			xpOnlyWithoutKnife = false;
+		}
+
 		int points = s.getPoints();
 		if (xpOnly || points < 0 || points >= FletchPlan.GOAL || s.getSecondsLeft() < 0)
 			return;
@@ -204,7 +215,10 @@ final class StepAdvisor
 		double time = s.getSecondsLeft() * (s.isForecastMeasured() ? 1 : UNMEASURED_SLACK);
 		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
 		if (points + bestCase(s, time) + extras < FletchPlan.GOAL)
+		{
 			xpOnly = true;
+			xpOnlyWithoutKnife = !s.isKnife();
+		}
 	}
 
 	/** The most points the bag and new roots can give in a time, with no walking and every hit avoided. */
@@ -212,6 +226,14 @@ final class StepAdvisor
 	{
 		int kindling = (int) Math.min(s.getKindling(), time / Timings.FEED);
 		double left = time - kindling * Timings.FEED;
+		if (!s.isKnife())
+		{
+			int held = (int) Math.min(s.getRoots(), left / Timings.FEED);
+			int chopped = (int) ((left - held * Timings.FEED) / (Timings.CHOP + Timings.FEED));
+
+			return FletchPlan.KINDLING * kindling + FletchPlan.ROOT * (held + Math.max(0, chopped));
+		}
+
 		int fletched = (int) Math.min(s.getRoots(), left / (Timings.FLETCH_FAST + Timings.FEED));
 		left -= fletched * (Timings.FLETCH_FAST + Timings.FEED);
 		int plain = (int) Math.min(s.getRoots() - fletched, left / Timings.FEED);
@@ -294,24 +316,19 @@ final class StepAdvisor
 	private double finishSeconds(RoundSnapshot s)
 	{
 		double seconds = Timings.walk(s.getBrazierDistance()) + Timings.feed(fuel(s)) + Timings.MARGIN;
-		if (s.isKnife())
-			seconds += Timings.fletch(wantedFletches(s), s.isFletchingKnife());
-
-		return seconds;
+		return seconds + Timings.fletch(wantedFletches(s), s.isFletchingKnife());
 	}
 
+	/** Without a knife there is nothing to fletch: the round is played with plain roots. */
 	private int wantedFletches(RoundSnapshot s)
 	{
-		return xpOnly ? 0 : FletchPlan.toFletch(s.getPoints(), s.getRoots(), s.getKindling());
+		return xpOnly || !s.isKnife() ? 0 : FletchPlan.toFletch(s.getPoints(), s.getRoots(), s.getKindling());
 	}
 
 	/** How many of the wanted fletches still leave time to feed everything. */
 	private int fittingFletches(RoundSnapshot s)
 	{
 		int wanted = wantedFletches(s);
-		if (!s.isKnife())
-			return 0;
-
 		if (s.getSecondsLeft() < 0)
 			return wanted;
 
@@ -344,14 +361,11 @@ final class StepAdvisor
 		return fitting;
 	}
 
-	private Advice emptyBag(RoundSnapshot s)
+	private Advice emptyBag(RoundSnapshot s, AdvisorSettings settings)
 	{
 		int fletches = fletchesNow(s);
 		if (fletches > 0)
 		{
-			if (!s.isKnife())
-				return fetch(s, Target.CRATE_KNIFE, "Get a knife", PanelIcon.KNIFE);
-
 			if (s.isInSafeArea())
 				return card(Step.GO_BRAZIER, "Go to brazier", left(fletches), Tone.ACTION, PanelIcon.KINDLING,
 						EnumSet.of(Target.MY_BRAZIER));
@@ -368,6 +382,12 @@ final class StepAdvisor
 			if (waited && s.isOtherBrazierLit())
 				return card(Step.MOVE_BRAZIER, "Use lit brazier", number, Tone.ACTION, icon,
 						EnumSet.of(Target.LIT_BRAZIER));
+
+			if (!s.isOtherBrazierLit() && needsTinderbox(s, settings))
+				return fetchForBrazier(s, Target.CRATE_TINDERBOX, "Get a tinderbox", PanelIcon.TINDERBOX);
+
+			if (!s.isOtherBrazierLit() && needsHammer(s, settings))
+				return fetchForBrazier(s, Target.CRATE_HAMMER, "Get a hammer", PanelIcon.HAMMER);
 
 			return card(Step.WAIT_BRAZIER, "Wait for brazier", number, Tone.NEUTRAL, icon,
 					EnumSet.of(Target.MY_BRAZIER));
@@ -429,7 +449,14 @@ final class StepAdvisor
 							s.getUnfinishedPotions() > 0 ? Target.HERB_ROOTS : Target.CRATE_POTION));
 
 		if (!canMix && s.getFreeSlots() == 0)
-			return makeSpace("");
+		{
+			int slots = (s.getUnfinishedPotions() > 0 ? 0 : 1) + (s.getHerbs() > 0 ? 0 : 1);
+			return makeSpace(drop(s, slots)).toBuilder()
+					.number(number)
+					.tone(Tone.DANGER)
+					.icon(PanelIcon.POTION)
+					.build();
+		}
 
 		Set<Target> targets = canMix
 				? EnumSet.of(Target.BAG_MIX)
@@ -437,8 +464,12 @@ final class StepAdvisor
 		return card(Step.GET, "Get a potion", number, Tone.DANGER, PanelIcon.POTION, targets);
 	}
 
-	private Advice lobby(RoundSnapshot s, AdvisorSettings settings)
+	private Advice lobby(RoundSnapshot s, AdvisorSettings settings, int level)
 	{
+		boolean cold = s.getWarmth() >= 0 && s.getWarmth() < level;
+		if (cold && (s.getDoses() > 0 || s.getFood() > 0))
+			return warmUp(s, settings);
+
 		Set<Target> missing = SupplyCheck.missing(s, settings);
 		if (missing.isEmpty())
 			return card(Step.READY, "Ready", "", Tone.NEUTRAL, PanelIcon.NONE, EnumSet.of(Target.MY_BRAZIER));
@@ -471,14 +502,29 @@ final class StepAdvisor
 				.build();
 	}
 
-	/** While the bag is filling, a brazier that needs fixing gets a quiet outline. */
+	/**
+	 * While the bag is filling, a brazier that needs fixing gets a quiet outline. So does what makes a potion, for as
+	 * long as there is none.
+	 */
 	private Set<Target> secondCues(RoundSnapshot s, AdvisorSettings settings, Advice advice)
 	{
-		boolean fixable = canRepair(s, settings) || canRelight(s, settings);
-		if (processing || !fixable || advice.getTargets().contains(Target.MY_BRAZIER))
-			return noTargets();
+		Set<Target> cues = EnumSet.noneOf(Target.class);
+		if (hasNoPotion(s, settings))
+			cues.addAll(SupplyCheck.potionSteps(s, 1));
 
-		return Collections.unmodifiableSet(EnumSet.of(Target.MY_BRAZIER));
+		if (s.getFreeSlots() == 0)
+			cues.retainAll(EnumSet.of(Target.BAG_MIX));
+
+		boolean fixable = canRepair(s, settings) || canRelight(s, settings);
+		if (!processing && fixable && !advice.getTargets().contains(Target.MY_BRAZIER))
+			cues.add(Target.MY_BRAZIER);
+
+		return Collections.unmodifiableSet(cues);
+	}
+
+	private static boolean hasNoPotion(RoundSnapshot s, AdvisorSettings settings)
+	{
+		return settings.getDosesWanted() > 0 && s.getDoses() == 0 && s.getFood() <= 0;
 	}
 
 	/** Near the end of a round, what is missing for the goal and the quickest way to get some of it. */
@@ -518,6 +564,22 @@ final class StepAdvisor
 		return settings.isBrazierCues() && s.getMyBrazier() == BrazierState.BROKEN && s.isHammer();
 	}
 
+	private static boolean needsHammer(RoundSnapshot s, AdvisorSettings settings)
+	{
+		return settings.isBrazierCues()
+				&& settings.isNeedHammer()
+				&& s.getMyBrazier() == BrazierState.BROKEN
+				&& !s.isHammer();
+	}
+
+	private static boolean needsTinderbox(RoundSnapshot s, AdvisorSettings settings)
+	{
+		return settings.isBrazierCues()
+				&& s.getMyBrazier() == BrazierState.UNLIT
+				&& !s.isMyPyromancerDown()
+				&& !s.isTinderbox();
+	}
+
 	private static boolean canRelight(RoundSnapshot s, AdvisorSettings settings)
 	{
 		return settings.isBrazierCues()
@@ -532,6 +594,22 @@ final class StepAdvisor
 			return makeSpace(fuel(s) > 0 ? "Feed or drop 1" : "");
 
 		return card(Step.GET, title, "", Tone.ACTION, icon, EnumSet.of(crate));
+	}
+
+	/** Another item for the brazier, fetched with the bag still holding the fuel. */
+	private static Advice fetchForBrazier(RoundSnapshot s, Target crate, String title, PanelIcon icon)
+	{
+		return card(Step.GET, title, "", Tone.ACTION, icon, EnumSet.of(crate))
+				.toBuilder()
+				.hint(s.getFreeSlots() == 0 ? drop(s, 1) : "")
+				.build();
+	}
+
+	/** What to drop to free some slots. */
+	private static String drop(RoundSnapshot s, int slots)
+	{
+		String what = s.getRoots() >= slots ? "root" : "item";
+		return "Drop " + slots + " " + what + (slots == 1 ? "" : "s");
 	}
 
 	private static Advice makeSpace(String hint)

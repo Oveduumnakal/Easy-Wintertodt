@@ -214,4 +214,14 @@ public class HighlightTest
 				+ "doses=0 energy=0 warmth=0 brazier=null pyromancerDown=false free=0 distance=0 lit=0",
 				roundLog.changed(scored, Step.FEED, false));
 	}
+
+	/** White is lost on the snow, so the missing potion's outlines are red. */
+	@Test
+	public void missingPotionIsOutlinedInRed()
+	{
+		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.CRATE_POTION, Color.ORANGE));
+		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.HERB_ROOTS, Color.ORANGE));
+		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.BAG_MIX, Color.ORANGE));
+		assertEquals(Color.ORANGE, HighlightState.outlineColor(Target.MY_BRAZIER, Color.ORANGE));
+	}
 }

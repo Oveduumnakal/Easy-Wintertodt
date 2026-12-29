@@ -30,6 +30,9 @@ enum AlertCause
 	/** Warmth fell below the low-warmth level. */
 	LOW_WARMTH(Alert.DANGER, "Wintertodt: your warmth is low"),
 
+	/** A round began and there is nothing to warm up with. */
+	NO_POTION(Alert.DANGER, "Wintertodt: you have no potion"),
+
 	/** The fletch count is reached, so feeding starts. */
 	FLETCHED_ENOUGH(Alert.STEP_DONE, "Wintertodt: fletched enough, feed the brazier"),
 
