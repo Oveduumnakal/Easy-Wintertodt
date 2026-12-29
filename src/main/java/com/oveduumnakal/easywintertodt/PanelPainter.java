@@ -127,6 +127,9 @@ final class PanelPainter
 	/** The width of a bar. */
 	private static final double BAR_W = 120;
 
+	/** How solid the part of the warmth bar is that a hovered potion or food would fill. */
+	private static final int GAIN_ALPHA = 130;
+
 	/** The part of the energy bar's place that the time left takes. */
 	private static final double TIME_W = 32;
 
@@ -637,6 +640,9 @@ final class PanelPainter
 		double share = warmth / 100.0;
 		flame(g, 15, y, warmth < 0 ? SUB : blend(WARMTH, share));
 		bar(g, y, share, WARMTH);
+		if (warmth >= 0 && m.getWarmthGain() > 0)
+			gain(g, y, share, Math.min(1, share + m.getWarmthGain() / 100.0));
+
 		mark(g, y, m.getWarmthMark() / 100.0);
 		value(g, y, percent(warmth), m.isWarmthLow() ? danger : TEXT);
 	}
@@ -709,6 +715,20 @@ final class PanelPainter
 		double filled = Math.max(4, width * Math.min(1, share));
 		g.setPaint(new GradientPaint((float) x, 0, left, (float) (x + filled), 0, right));
 		g.fill(new RoundRectangle2D.Double(x, y - 2, filled, 4, 4, 4));
+	}
+
+	/** The part of the warmth bar that the hovered potion or food would fill, see-through next to what is there. */
+	private static void gain(Graphics2D g, double y, double from, double to)
+	{
+		double left = 26 + Math.max(4, BAR_W * from);
+		double right = 26 + BAR_W * to;
+		if (right <= left)
+			return;
+
+		Area ahead = new Area(new RoundRectangle2D.Double(26, y - 2, right - 26, 4, 4, 4));
+		ahead.intersect(new Area(new Rectangle2D.Double(left, y - 2, right - left, 4)));
+		g.setColor(alpha(blend(WARMTH, to), GAIN_ALPHA));
+		g.fill(ahead);
 	}
 
 	private void mark(Graphics2D g, double y, double share)

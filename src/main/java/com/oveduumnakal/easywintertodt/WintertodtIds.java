@@ -203,6 +203,31 @@ final class WintertodtIds
 	}
 
 	/**
+	 * Whether an item is cooked hunter meat, which heals twice.
+	 *
+	 * @param itemId the item
+	 * @return true for the nine cooked hunter meats
+	 */
+	static boolean isHunterMeat(int itemId)
+	{
+		switch (itemId)
+		{
+			case ItemID.WILDKEBBIT_COOKED:
+			case ItemID.BARBKEBBIT_COOKED:
+			case ItemID.DASHINGKEBBIT_COOKED:
+			case ItemID.FENNECFOX_COOKED:
+			case ItemID.ANTELOPESUN_COOKED:
+			case ItemID.ANTELOPEMOON_COOKED:
+			case ItemID.LARUPIA_COOKED:
+			case ItemID.GRAAHK_COOKED:
+			case ItemID.KYATT_COOKED:
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/**
 	 * Whether an item is a warm piece of graceful, which its name alone cannot tell.
 	 *
 	 * @param itemId the item

@@ -200,7 +200,9 @@ public class IdleWatchTest
 	public void lightingIsFollowedByAShortDelay()
 	{
 		at(Step.RELIGHT, doing(Activity.LIGHTING, 0, 9, 10), false);
-		assertFalse(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
+		for (int i = 0; i < 3; i++)
+			assertFalse(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
+
 		assertTrue(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
 	}
 }

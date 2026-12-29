@@ -86,6 +86,10 @@ shows you what to do: every click is yours.
 
   ![The panel at low warmth](docs/panel-low-warmth.png)
 
+- **How much a potion or food warms you**
+
+  Hover a rejuvenation potion or food in your bag, and the warmth bar on the panel shows how far one click fills it.
+
 - **Heal, relight and repair**
 
   Points you to a downed pyromancer in your corner, and to your brazier when it goes out or breaks. When no brazier is

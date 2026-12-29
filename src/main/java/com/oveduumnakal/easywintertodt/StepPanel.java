@@ -48,13 +48,15 @@ class StepPanel extends Overlay
 	private final Countdown countdown;
 	private final PanelPainter painter;
 	private final GameDisplayHider display;
+	private final HoveredWarmth hovered;
 	private volatile PanelModel model;
 
 	@Inject
 	StepPanel(Client client, PanelPainter painter, GameDisplayHider display, EasyWintertodtConfig config,
-			Countdown countdown)
+			Countdown countdown, HoveredWarmth hovered)
 	{
 		this.countdown = countdown;
+		this.hovered = hovered;
 		this.client = client;
 		this.painter = painter;
 		this.display = display;
@@ -109,6 +111,12 @@ class StepPanel extends Overlay
 		if (shown.isLobby())
 			shown = shown.toBuilder()
 					.countdown(countdown.seconds(now))
+					.build();
+
+		int gain = hovered.gain();
+		if (gain > 0)
+			shown = shown.toBuilder()
+					.warmthGain(gain)
 					.build();
 
 		int viewLeft = client.getViewportXOffset();
