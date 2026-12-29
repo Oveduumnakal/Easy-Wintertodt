@@ -33,6 +33,7 @@ import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
+import net.runelite.api.gameval.SpriteID;
 
 /**
  * The game's numbers and texts for Wintertodt: the region, scene objects, people, items, chat messages and
@@ -58,6 +59,9 @@ final class WintertodtIds
 
 	/** The sprouting roots that give bruma herbs. */
 	static final int HERB_ROOTS = ObjectID.WINT_HERB_ROOTS;
+
+	/** The picture of a burning brazier on the game's display. */
+	static final int SPRITE_LIT = SpriteID.WintIcons.FIREMAKING;
 
 	/** The axe crate. */
 	static final int CRATE_AXE = ObjectID.WINT_CHEST_AXE;
@@ -137,7 +141,7 @@ final class WintertodtIds
 			ItemID.TRAILBLAZER_RELOADED_AXE_NO_INFERNAL, ItemID.BRONZE_AXE_2H, ItemID.IRON_AXE_2H,
 			ItemID.STEEL_AXE_2H, ItemID.BLACK_AXE_2H, ItemID.MITHRIL_AXE_2H, ItemID.ADAMANT_AXE_2H,
 			ItemID.RUNE_AXE_2H, ItemID.DRAGON_AXE_2H, ItemID.CRYSTAL_AXE_2H, ItemID.CRYSTAL_AXE_2H_INACTIVE,
-			ItemID._3A_AXE_2H);
+			ItemID._3A_AXE_2H, ItemID.LEAGUE_TRAILBLAZER_AXE);
 
 	/** The Fremennik graceful pieces, which are warm but share their names with plain graceful, which is not. */
 	private static final Set<Integer> WARM_GRACEFUL = set(

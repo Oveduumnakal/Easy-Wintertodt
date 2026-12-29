@@ -41,15 +41,14 @@ final class HighlightState
 	/** The colour of a heal. */
 	static final Color HEAL = new Color(96, 168, 255);
 
-	/** The colour of low warmth. */
+	/** The colour of low warmth, unless the player picks another. */
 	static final Color DANGER = new Color(255, 76, 76);
-
-	/** The colour of the potion mixer, outlined thin with no glow. */
-	static final Color SECOND = new Color(255, 255, 255, 220);
 
 	private Set<Target> targets = Collections.emptySet();
 	private Set<Target> outlines = Collections.emptySet();
-	private Color color = SECOND;
+	private Color color = DANGER;
+	private Color danger = DANGER;
+	private boolean noPotion;
 	private boolean urgent;
 	private boolean busy;
 
@@ -64,10 +63,11 @@ final class HighlightState
 	 * @param advice   what the player is being told
 	 * @param activity what the player is doing
 	 * @param normal   the chosen highlight colour
+	 * @param cold     the chosen colour of low warmth and of a missing potion
 	 * @param nextStep whether the next step is highlighted
 	 * @param supplies whether missing supplies are highlighted
 	 */
-	void update(Advice advice, Activity activity, Color normal, boolean nextStep, boolean supplies)
+	void update(Advice advice, Activity activity, Color normal, Color cold, boolean nextStep, boolean supplies)
 	{
 		if (advice.getStep() == Step.OUTSIDE)
 		{
@@ -75,10 +75,12 @@ final class HighlightState
 			return;
 		}
 
-		targets = shown(advice.getTargets(), nextStep, supplies);
-		outlines = shown(advice.getOutlines(), nextStep, supplies);
+		danger = cold;
+		noPotion = advice.isNoPotion();
+		targets = shown(advice.getTargets(), advice.getSupplies(), nextStep, supplies);
+		outlines = shown(advice.getOutlines(), advice.getOutlines(), nextStep, supplies);
 		outlines.removeAll(targets);
-		color = colorOf(advice.getTone(), normal);
+		color = colorOf(advice.getTone(), normal, cold);
 		urgent = advice.getTone() == Tone.DANGER;
 		busy = doing(advice.getStep(), activity);
 	}
@@ -104,10 +106,48 @@ final class HighlightState
 		return outlines;
 	}
 
-	/** The colour of the next clicks. */
+	/** The colour of the next click. */
 	Color color()
 	{
 		return color;
+	}
+
+	/**
+	 * The colour of one of the next clicks. What makes the potion that is missing keeps the danger colour.
+	 *
+	 * @param target the target
+	 * @return its colour
+	 */
+	Color color(Target target)
+	{
+		return noPotion && isPotionPart(target) ? danger : color;
+	}
+
+	/**
+	 * Whether a target fades out while the player does the step. Supplies do not: they are still missing.
+	 *
+	 * @param target the target
+	 * @return true when it fades
+	 */
+	static boolean isFading(Target target)
+	{
+		return !isSupply(target);
+	}
+
+	/** The next click in the bag, or {@code null} when there is none or the player is already doing it. */
+	Target bagTarget()
+	{
+		if (busy)
+			return null;
+
+		for (Target target : targets)
+		{
+			if (target == Target.BAG_POTION || target == Target.BAG_FOOD || target == Target.BAG_FLETCH
+					|| target == Target.BAG_MIX)
+				return target;
+		}
+
+		return null;
 	}
 
 	/** Whether the glow should hurry. */
@@ -178,16 +218,21 @@ final class HighlightState
 	}
 
 	/**
-	 * The colour of a second cue: red for what makes the missing potion, like the potion on the panel, else the chosen
-	 * one.
+	 * The colour of a second cue: the danger colour for what makes the missing potion, like the potion on the panel,
+	 * else the chosen one.
 	 *
 	 * @param target the target
 	 * @param normal the chosen highlight colour
 	 * @return the colour
 	 */
-	static Color outlineColor(Target target, Color normal)
+	Color outlineColor(Target target, Color normal)
 	{
-		return isSupply(target) ? DANGER : normal;
+		return isPotionPart(target) ? danger : normal;
+	}
+
+	private static boolean isPotionPart(Target target)
+	{
+		return target == Target.CRATE_POTION || target == Target.HERB_ROOTS || target == Target.BAG_MIX;
 	}
 
 	/**
@@ -206,22 +251,24 @@ final class HighlightState
 	 *
 	 * @param tone   the meaning of the advice, may be {@code null}
 	 * @param normal the chosen highlight colour
-	 * @return blue for a heal, red for low warmth, else the chosen colour
+	 * @param cold   the chosen colour of low warmth
+	 * @return blue for a heal, the low warmth colour for danger, else the highlight colour
 	 */
-	static Color colorOf(Tone tone, Color normal)
+	static Color colorOf(Tone tone, Color normal, Color cold)
 	{
 		if (tone == Tone.HEAL)
 			return HEAL;
 
-		return tone == Tone.DANGER ? DANGER : normal;
+		return tone == Tone.DANGER ? cold : normal;
 	}
 
-	private static Set<Target> shown(Set<Target> wanted, boolean nextStep, boolean supplies)
+	/** A crate that is itself the next click follows the next step's setting, not the one for missing supplies. */
+	private static Set<Target> shown(Set<Target> wanted, Set<Target> missing, boolean nextStep, boolean supplies)
 	{
 		Set<Target> shown = EnumSet.noneOf(Target.class);
 		for (Target target : wanted)
 		{
-			if (isSupply(target) ? supplies : nextStep)
+			if (isSupply(target) && missing.contains(target) ? supplies : nextStep)
 				shown.add(target);
 		}
 

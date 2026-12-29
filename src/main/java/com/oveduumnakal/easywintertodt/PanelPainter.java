@@ -46,8 +46,13 @@ import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import javax.inject.Inject;
+import javax.inject.Singleton;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +62,7 @@ import org.slf4j.LoggerFactory;
  * {@link #H} and scaled as a whole. Texts that are too long are first set smaller and then cut off with an ellipsis,
  * so nothing leaves the card. It decides nothing: it shows the model it is given.
  */
+@Singleton
 final class PanelPainter
 {
 	/** The card's width at scale 1. */
@@ -78,7 +84,6 @@ final class PanelPainter
 	private static final Color AMBER = new Color(255, 176, 64);
 	private static final Color GREEN = new Color(82, 214, 138);
 	private static final Color BLUE = new Color(96, 170, 255);
-	private static final Color RED = new Color(255, 92, 92);
 	private static final Color ICE = new Color(176, 226, 250);
 
 	/** The warmth bar from empty to full. */
@@ -119,21 +124,85 @@ final class PanelPainter
 	/** The most room a floating card gives its texts. */
 	private static final double FLOAT_ROOM = 92;
 
+	/** The width of a bar. */
+	private static final double BAR_W = 120;
+
+	/** The part of the energy bar's place that the time left takes. */
+	private static final double TIME_W = 32;
+
+	/** The width of a card's edge while warmth is low. */
+	private static final double DANGER_EDGE = 2.6;
+
 	/** The width of the red potion shown when none is carried. */
 	private static final double NO_POTION_W = 20;
+
+	/** The width in pixels below which no smaller pictures are made. */
+	private static final int SMALLEST_ICON = 18;
+
+	/** The width of an icon at scale 1, whatever the size of its picture. */
+	private static final double ICON_W = 36;
 
 	/** The seconds a full countdown bar stands for, the game's wait between rounds. */
 	private static final int COUNTDOWN_FULL = 60;
 
-	private final Map<PanelIcon, BufferedImage> icons;
-	private final Font regular = load("fonts/NotoSans-Regular.ttf", Font.PLAIN);
-	private final Font medium = load("fonts/NotoSans-Medium.ttf", Font.PLAIN);
-	private final Font bold = load("fonts/NotoSans-Bold.ttf", Font.BOLD);
 	private final Map<Font, Map<Float, Font>> sizes = new HashMap<>();
+	private final Map<PanelIcon, List<BufferedImage>> icons = new EnumMap<>(PanelIcon.class);
+	private Font regular;
+	private Font medium;
+	private Font bold;
+	private Color danger = HighlightState.DANGER;
 
-	PanelPainter(Map<PanelIcon, BufferedImage> icons)
+	@Inject
+	PanelPainter()
 	{
-		this.icons = icons;
+	}
+
+	/**
+	 * Loads the fonts. Call before anything is drawn and away from the game's thread, as it reads files; later calls
+	 * only take the pictures.
+	 *
+	 * @param pictures the item pictures
+	 */
+	void prepare(Map<PanelIcon, BufferedImage> pictures)
+	{
+		icons.clear();
+		pictures.forEach((icon, picture) -> icons.put(icon, halves(picture)));
+		if (regular != null)
+			return;
+
+		regular = load("fonts/NotoSans-Regular.ttf", Font.PLAIN);
+		medium = load("fonts/NotoSans-Medium.ttf", Font.PLAIN);
+		bold = load("fonts/NotoSans-Bold.ttf", Font.BOLD);
+	}
+
+	/**
+	 * A picture and smaller ones, each half as wide as the one before. Drawn from the nearest larger one it stays
+	 * smooth, where shrinking the full picture at once would leave it ragged.
+	 */
+	static List<BufferedImage> halves(BufferedImage picture)
+	{
+		List<BufferedImage> all = new ArrayList<>();
+		all.add(picture);
+		BufferedImage last = picture;
+		while (last.getWidth() >= 2 * SMALLEST_ICON)
+		{
+			BufferedImage half = new BufferedImage(last.getWidth() / 2, last.getHeight() / 2,
+				BufferedImage.TYPE_INT_ARGB);
+			Graphics2D g = half.createGraphics();
+			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g.drawImage(last, 0, 0, half.getWidth(), half.getHeight(), null);
+			g.dispose();
+			all.add(half);
+			last = half;
+		}
+
+		return all;
+	}
+
+	/** Sets the colour of low warmth and of a missing potion. */
+	void setDanger(Color color)
+	{
+		danger = color;
 	}
 
 	/**
@@ -154,7 +223,7 @@ final class PanelPainter
 		if (m.isLobby())
 			lobby(g, m);
 		else
-			round(g, m);
+			round(g, m, millis);
 
 		g.setColor(EDGE);
 		g.fill(new Rectangle2D.Double(12, 50.5, 166, 1));
@@ -203,6 +272,15 @@ final class PanelPainter
 		g.dispose();
 	}
 
+	/** How wide a floating card is at scale 1. */
+	double floatWidth(FloatModel m)
+	{
+		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
+		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
+		return TEXT_LEFT + 12 + Math.max(width(clip(m.getTitle(), titleFont, FLOAT_ROOM), titleFont),
+			width(clip(m.getNumber(), numberFont, FLOAT_ROOM), numberFont));
+	}
+
 	/**
 	 * Draws a small card with a tail, its tip at a point.
 	 *
@@ -211,36 +289,36 @@ final class PanelPainter
 	 * @param tipX where the tail points, across
 	 * @param tipY where the tail points, down
 	 * @param scale the size
+	 * @param aside how far the card is moved to the right, while its tail still points at the same spot
 	 */
-	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale)
+	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale, double aside)
 	{
 		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
 		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
 		String title = clip(m.getTitle(), titleFont, FLOAT_ROOM);
 		String number = clip(m.getNumber(), numberFont, FLOAT_ROOM);
-		double w = TEXT_LEFT + Math.max(width(title, titleFont), width(number, numberFont)) + 12;
+		double w = floatWidth(m);
 
 		Graphics2D g = (Graphics2D) graphics.create();
-		g.translate(tipX, tipY);
+		g.translate(tipX + aside, tipY);
 		g.scale(scale, scale);
 		g.translate(-w / 2, -FLOAT_H - FLOAT_TAIL);
 		smooth(g);
 
 		Area shape = new Area(new RoundRectangle2D.Double(0, 0, w, FLOAT_H, 18, 18));
 		Path2D tail = new Path2D.Double();
-		tail.moveTo(w / 2 - 7, FLOAT_H - 1);
-		tail.lineTo(w / 2, FLOAT_H + FLOAT_TAIL);
-		tail.lineTo(w / 2 + 7, FLOAT_H - 1);
+		double tip = w / 2 - aside / scale;
+		double root = Math.max(18, Math.min(w - 18, tip));
+		tail.moveTo(root - 7, FLOAT_H - 1);
+		tail.lineTo(tip, FLOAT_H + FLOAT_TAIL);
+		tail.lineTo(root + 7, FLOAT_H - 1);
 		tail.closePath();
 		shape.add(new Area(tail));
 		g.setColor(CARD);
 		g.fill(shape);
-		g.setStroke(new BasicStroke(1f));
-		g.setColor(edge(m.getTone()));
-		g.draw(shape);
-
+		edge(g, shape, shape, m.getTone());
 		if (m.isRing())
-			ring(g, m.getSolid(), m.getFaint(), m.isSecured());
+			ring(g, m.getSolid(), m.getFaint(), m.getTone() == Tone.DANGER ? danger : m.isSecured() ? GREEN : AMBER);
 
 		icon(g, m.getIcon(), 25, 25, m.isRing() ? 0.68 : 0.95, 1f);
 		text(g, title, TEXT_LEFT, 20, titleFont, TEXT);
@@ -335,20 +413,44 @@ final class PanelPainter
 	{
 		g.setColor(CARD);
 		g.fill(new RoundRectangle2D.Double(0, 0, W, H, 18, 18));
-		g.setStroke(new BasicStroke(1f));
-		g.setColor(edge(m.getTone()));
-		g.draw(new RoundRectangle2D.Double(0.5, 0.5, W - 1, H - 1, 18, 18));
+		double inset = m.getTone() == Tone.DANGER ? DANGER_EDGE / 2 : 0.5;
+		edge(g, new RoundRectangle2D.Double(0, 0, W, H, 18, 18),
+			new RoundRectangle2D.Double(inset, inset, W - 2 * inset, H - 2 * inset, 18 - inset, 18 - inset),
+			m.getTone());
 		if (!m.isFlashing())
 			return;
 
+		boolean cold = m.isWarmthLow() || m.getTone() == Tone.DANGER;
 		g.setStroke(new BasicStroke(2f));
-		g.setColor(alpha(AMBER, (int) Math.round(255 * pulse(millis))));
+		g.setColor(alpha(cold ? danger : AMBER, (int) Math.round(255 * pulse(millis))));
 		g.draw(new RoundRectangle2D.Double(1, 1, W - 2, H - 2, 17, 17));
 	}
 
-	private void round(Graphics2D g, PanelModel m)
+	/** The outline of a card. Low warmth also tints the card, so it stands out from every other step. */
+	private void edge(Graphics2D g, Shape fill, Shape outline, Tone tone)
 	{
-		ring(g, m.getSolid(), m.getFaint(), m.isSecured());
+		if (tone == Tone.DANGER)
+		{
+			g.setColor(alpha(danger, 48));
+			g.fill(fill);
+			g.setStroke(new BasicStroke((float) DANGER_EDGE));
+			g.setColor(alpha(danger, 230));
+		}
+		else
+		{
+			g.setStroke(new BasicStroke(1f));
+			g.setColor(tone == Tone.HEAL ? alpha(BLUE, 170) : EDGE);
+		}
+
+		g.draw(outline);
+	}
+
+	private void round(Graphics2D g, PanelModel m, long millis)
+	{
+		if (m.isCheering())
+			cheer(g, pulse(millis));
+
+		ring(g, m.getSolid(), m.getFaint(), m.getTone() == Tone.DANGER ? danger : m.isSecured() ? GREEN : AMBER);
 		icon(g, m.getIcon(), 25, 25, 0.68, 1f);
 
 		double room = RIGHT - TEXT_LEFT;
@@ -387,17 +489,27 @@ final class PanelPainter
 		icon(g, PanelIcon.POTION, RIGHT - NO_POTION_W / 2, 16.5, 0.5, 1f);
 	}
 
-	private void ring(Graphics2D g, double solid, double faint, boolean secured)
+	/** A green glow around the ring. */
+	private static void cheer(Graphics2D g, double strength)
+	{
+		for (int step = 1; step <= 3; step++)
+		{
+			g.setStroke(new BasicStroke(3.2f + 2.6f * step));
+			g.setColor(alpha(GREEN, (int) Math.round(80 * strength)));
+			g.draw(new Ellipse2D.Double(7, 7, 36, 36));
+		}
+	}
+
+	private static void ring(Graphics2D g, double solid, double faint, Color color)
 	{
 		g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(FAINT);
 		g.draw(new Ellipse2D.Double(7, 7, 36, 36));
-		Color color = secured ? GREEN : AMBER;
 		arc(g, faint, alpha(color, 120));
 		arc(g, solid, color);
 	}
 
-	private void arc(Graphics2D g, double share, Color color)
+	private static void arc(Graphics2D g, double share, Color color)
 	{
 		if (share <= 0)
 			return;
@@ -411,9 +523,13 @@ final class PanelPainter
 		if (m.getResult()
 			.isEmpty())
 		{
-			String warm = "warm " + (m.getWarmItems() < 0 ? PanelModels.UNKNOWN
+			String warm = "Warm clothes " + (m.getWarmItems() < 0 ? PanelModels.UNKNOWN
 				: Integer.toString(Math.min(4, m.getWarmItems()))) + "/4";
-			header(g, m.getTitle(), warm, SUB);
+			if (m.getLine()
+				.isEmpty())
+				header(g, m.getTitle(), warm, m.getWarmItems() >= 0 && m.getWarmItems() < 4 ? AMBER : SUB);
+			else
+				header(g, m.getLine(), "", SUB);
 		}
 		else
 		{
@@ -423,15 +539,19 @@ final class PanelPainter
 				.substring(0, comma);
 			String extra = comma < 0 ? "" : m.getResult()
 				.substring(comma + 2);
-			header(g, points, extra, GREEN);
+			header(g, points, extra, extra.startsWith("no ") ? SUB : GREEN);
 		}
 
-		int count = m.isShowHammer() ? 5 : 4;
+		int count = 3 + (m.isShowHammer() ? 1 : 0) + (m.isShowKnife() ? 1 : 0);
 		double cx = W / 2.0 - 36 * (count - 1) / 2.0;
 		tool(g, PanelIcon.AXE, m.isAxe(), cx);
 		cx += 36;
-		tool(g, PanelIcon.KNIFE, m.isKnife(), cx);
-		cx += 36;
+		if (m.isShowKnife())
+		{
+			tool(g, PanelIcon.KNIFE, m.isKnife(), cx);
+			cx += 36;
+		}
+
 		tool(g, PanelIcon.TINDERBOX, m.isTinderbox(), cx);
 		cx += 36;
 		if (m.isShowHammer())
@@ -476,7 +596,23 @@ final class PanelPainter
 			g.draw(new RoundRectangle2D.Double(cx - 14, cy - 12, 28, 24, 8, 8));
 		}
 
-		icon(g, icon, cx, cy, 0.62, has ? 0.55f : 1f);
+		icon(g, icon, cx, cy, 0.62, 1f);
+		if (has && icon != PanelIcon.POTION)
+			tick(g, cx + 10, cy + 7);
+	}
+
+	/** A small green tick on a dark disc, for something that is carried. */
+	private static void tick(Graphics2D g, double x, double y)
+	{
+		g.setColor(BADGE);
+		g.fill(new Ellipse2D.Double(x - 5, y - 5, 10, 10));
+		Path2D p = new Path2D.Double();
+		p.moveTo(x - 2.4, y + 0.2);
+		p.lineTo(x - 0.6, y + 2);
+		p.lineTo(x + 2.6, y - 2);
+		g.setColor(GREEN);
+		g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(p);
 	}
 
 	private void potion(Graphics2D g, PanelModel m, double cx)
@@ -492,7 +628,7 @@ final class PanelPainter
 		double right = cx + 19;
 		g.setColor(BADGE);
 		g.fill(new RoundRectangle2D.Double(right - width, 37, width, 11, 6, 6));
-		textRight(g, doses, right - 2, 46, font, has ? SUB : AMBER);
+		textRight(g, doses, right - 2, 46, font, has ? GREEN : AMBER);
 	}
 
 	private void warmthRow(Graphics2D g, PanelModel m, double y)
@@ -502,23 +638,32 @@ final class PanelPainter
 		flame(g, 15, y, warmth < 0 ? SUB : blend(WARMTH, share));
 		bar(g, y, share, WARMTH);
 		mark(g, y, m.getWarmthMark() / 100.0);
-		value(g, y, percent(warmth), m.isWarmthLow() ? RED : TEXT);
+		value(g, y, percent(warmth), m.isWarmthLow() ? danger : TEXT);
 	}
 
 	private void energyRow(Graphics2D g, PanelModel m, double y)
 	{
 		flake(g, 15, y, ICE);
-		bar(g, y, m.getEnergy() / 100.0, ENERGY);
+		int seconds = m.getSecondsLeft();
+		String left = seconds < 0 ? "" : "~" + clockText(seconds);
+		double width = left.isEmpty() ? BAR_W : BAR_W - TIME_W;
+		double share = m.getEnergy() / 100.0;
+		bar(g, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
+		textRight(g, left, 26 + BAR_W, y + 3.8, size(medium, 10.5f), SUB);
 		value(g, y, percent(m.getEnergy()), TEXT);
+	}
+
+	private static String clockText(int seconds)
+	{
+		return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
 	}
 
 	private void countdownRow(Graphics2D g, PanelModel m, double y)
 	{
 		int seconds = m.getCountdown();
 		clock(g, 15, y);
-		bar(g, y, Math.min(1, (double) seconds / COUNTDOWN_FULL), SUB, SUB);
-		String text = seconds < 0 ? PanelModels.UNKNOWN
-			: seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+		bar(g, y, BAR_W, Math.min(1, (double) seconds / COUNTDOWN_FULL), SUB, SUB);
+		String text = seconds < 0 ? PanelModels.UNKNOWN : clockText(seconds);
 		value(g, y, text, TEXT);
 	}
 
@@ -549,14 +694,13 @@ final class PanelPainter
 	/** A bar whose colours follow how full it is, a little deeper towards its left end. */
 	private void bar(Graphics2D g, double y, double share, Color[] colors)
 	{
-		bar(g, y, share, blend(colors, share * DEEPER), blend(colors, share));
+		bar(g, y, BAR_W, share, blend(colors, share * DEEPER), blend(colors, share));
 	}
 
 	/** A bar's track and, unless the share is below 0, its fill, which never shrinks past a dot. */
-	private void bar(Graphics2D g, double y, double share, Color left, Color right)
+	private void bar(Graphics2D g, double y, double width, double share, Color left, Color right)
 	{
 		double x = 26;
-		double width = 120;
 		g.setColor(FAINT);
 		g.fill(new RoundRectangle2D.Double(x, y - 2, width, 4, 4, 4));
 		if (share < 0)
@@ -586,15 +730,24 @@ final class PanelPainter
 
 	private void icon(Graphics2D g, PanelIcon icon, double cx, double cy, double scale, float alpha)
 	{
-		BufferedImage image = icons.get(icon);
-		if (image == null)
+		List<BufferedImage> pictures = icons.get(icon);
+		if (pictures == null)
 			return;
+
+		double wide = ICON_W * scale * g.getTransform().getScaleX();
+		BufferedImage image = pictures.get(0);
+		for (BufferedImage half : pictures)
+		{
+			if (half.getWidth() >= wide)
+				image = half;
+		}
 
 		Composite before = g.getComposite();
 		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
-		double x = cx - image.getWidth() / 2.0 * scale;
-		double y = cy - image.getHeight() / 2.0 * scale;
-		g.drawImage(image, new AffineTransform(scale, 0, 0, scale, x, y), null);
+		double size = ICON_W * scale / image.getWidth();
+		double x = cx - image.getWidth() / 2.0 * size;
+		double y = cy - image.getHeight() / 2.0 * size;
+		g.drawImage(image, new AffineTransform(size, 0, 0, size, x, y), null);
 		g.setComposite(before);
 	}
 
@@ -678,7 +831,7 @@ final class PanelPainter
 		return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
 	}
 
-	private static Color color(Tone tone)
+	private Color color(Tone tone)
 	{
 		switch (tone)
 		{
@@ -689,17 +842,9 @@ final class PanelPainter
 			case HEAL:
 				return BLUE;
 			case DANGER:
-				return RED;
+				return danger;
 			default:
 				return TEXT;
 		}
-	}
-
-	private static Color edge(Tone tone)
-	{
-		if (tone == Tone.DANGER)
-			return alpha(RED, 170);
-
-		return tone == Tone.HEAL ? alpha(BLUE, 170) : EDGE;
 	}
 }

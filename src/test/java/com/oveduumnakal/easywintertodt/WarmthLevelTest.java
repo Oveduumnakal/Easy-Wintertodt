@@ -27,6 +27,7 @@ package com.oveduumnakal.easywintertodt;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /** The automatic low-warmth level. */
@@ -90,5 +91,16 @@ public class WarmthLevelTest
 		assertEquals(WarmthLevel.MAX, WarmthLevel.automatic(-1, 1, 4));
 		assertEquals(WarmthLevel.MAX, WarmthLevel.automatic(0, 1, 4));
 		assertEquals(WarmthLevel.automatic(81, 0, 0), WarmthLevel.automatic(81, -1, -1));
+	}
+
+	/** At Firemaking 82 with four warm items and every brazier lit a standard hit takes 7.3 percent. */
+	@Test
+	public void survivingTheStandardHits()
+	{
+		assertTrue(WarmthLevel.survives(15, 11, 82, 4, 4));
+		assertFalse(WarmthLevel.survives(14, 11, 82, 4, 4));
+		assertFalse(WarmthLevel.survives(15, 12, 82, 4, 4));
+		assertFalse(WarmthLevel.survives(-1, 1, 82, 4, 4));
+		assertFalse(WarmthLevel.survives(90, 1, 0, 4, 4));
 	}
 }

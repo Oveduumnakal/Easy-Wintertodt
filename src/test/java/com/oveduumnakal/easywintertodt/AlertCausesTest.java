@@ -218,4 +218,55 @@ public class AlertCausesTest
 		assertFalse(noPotion(RoundPhase.WAITING, true));
 		assertTrue(noPotion(RoundPhase.ACTIVE, true));
 	}
+
+	private boolean choppedUnder(Step step, Step bagStep, Activity activity)
+	{
+		RoundSnapshot s = FaceFixtures.active()
+			.toBuilder()
+			.activity(activity)
+			.build();
+		Advice a = FaceFixtures.advice(step)
+			.toBuilder()
+			.bagStep(bagStep)
+			.build();
+
+		return causes.due(s, a, false, 5)
+			.contains(AlertCause.CHOPPED_ENOUGH);
+	}
+
+	/** A warmth step on top does not hold the sound back, and it never comes while feeding. */
+	@Test
+	public void stopChoppingSoundsUnderAWarmthStep()
+	{
+		assertFalse(choppedUnder(Step.GO_SAFE, Step.BURN, Activity.CHOPPING));
+		assertTrue(choppedUnder(Step.GO_SAFE, Step.FINISH, Activity.CHOPPING));
+		assertFalse(choppedUnder(Step.FINISH, Step.FINISH, Activity.IDLE));
+
+		assertFalse(choppedUnder(Step.CHOP, Step.CHOP, Activity.CHOPPING));
+		assertFalse(choppedUnder(Step.FINISH, Step.FINISH, Activity.FEEDING));
+		assertFalse(choppedUnder(Step.FINISH, Step.FINISH, Activity.IDLE));
+	}
+
+	private boolean goal(RoundPhase phase, int points)
+	{
+		RoundSnapshot s = FaceFixtures.active()
+			.toBuilder()
+			.phase(phase)
+			.points(points)
+			.build();
+
+		return causes.due(s, FaceFixtures.advice(Step.FEED), false, 5)
+			.contains(AlertCause.GOAL_REACHED);
+	}
+
+	/** Once when 500 is passed, and not when joining with it scored already. */
+	@Test
+	public void theGoalSoundsOnceARound()
+	{
+		assertFalse(goal(RoundPhase.ACTIVE, 490));
+		assertTrue(goal(RoundPhase.ACTIVE, 515));
+		assertFalse(goal(RoundPhase.ACTIVE, 540));
+		assertFalse(goal(RoundPhase.WAITING, 540));
+		assertFalse(goal(RoundPhase.ACTIVE, 600));
+	}
 }

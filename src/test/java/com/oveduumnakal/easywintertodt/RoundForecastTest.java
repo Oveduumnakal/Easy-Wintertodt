@@ -160,8 +160,8 @@ public class RoundForecastTest
 				.points(500)
 				.secondsLeft(60)
 				.build();
-		assertEquals(15, RoundForecast.rootsThatFit(s, false));
-		assertEquals(9, RoundForecast.rootsThatFit(s, true));
+		assertEquals(15, RoundForecast.rootsThatFit(s, roots -> 0));
+		assertEquals(9, RoundForecast.rootsThatFit(s, roots -> roots));
 	}
 
 	/** Never more than the free slots, never below zero, and every slot when the time is unknown. */
@@ -169,13 +169,13 @@ public class RoundForecastTest
 	public void rootsThatFitLimits()
 	{
 		RoundSnapshot s = Snapshots.holding(500, 20, 0);
-		assertEquals(5, RoundForecast.rootsThatFit(s, false));
+		assertEquals(5, RoundForecast.rootsThatFit(s, roots -> 0));
 		assertEquals(0, RoundForecast.rootsThatFit(s.toBuilder()
 				.secondsLeft(10)
-				.build(), false));
+				.build(), roots -> 0));
 		assertEquals(5, RoundForecast.rootsThatFit(s.toBuilder()
 				.secondsLeft(-1)
-				.build(), false));
+				.build(), roots -> 0));
 	}
 
 	/** Samples every tick while the energy falls one percent every {@code every} ticks. */

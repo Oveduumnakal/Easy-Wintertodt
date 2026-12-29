@@ -82,6 +82,10 @@ final class StandOverlay extends Overlay
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setColor(HighlightStyle.scale(color, FILL_SHARE));
 		g.fill(shape);
+		g.setColor(HighlightStyle.rim(color));
+		g.setStroke(new BasicStroke(config.outlineWidth() + HighlightStyle.RIM, BasicStroke.CAP_ROUND,
+				BasicStroke.JOIN_ROUND));
+		g.draw(shape);
 		g.setColor(color);
 		g.setStroke(new BasicStroke(config.outlineWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.draw(shape);

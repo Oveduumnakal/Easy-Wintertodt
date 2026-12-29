@@ -44,7 +44,7 @@ final class SupplyCheck
 		if (!s.isAxe())
 			missing.add(Target.CRATE_AXE);
 
-		if (!s.isKnife())
+		if (settings.isNeedKnife() && !s.isKnife())
 			missing.add(Target.CRATE_KNIFE);
 
 		if (settings.isNeedHammer() && !s.isHammer())

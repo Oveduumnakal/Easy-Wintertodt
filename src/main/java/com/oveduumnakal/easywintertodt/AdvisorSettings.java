@@ -46,4 +46,14 @@ class AdvisorSettings
 
 	/** The warmth percentage below which to drink; 0 means work it out automatically. */
 	int lowWarmthOverride;
+
+	/** What the player wants out of a round. */
+	@Builder.Default
+	Goal goal = Goal.REWARD_THEN_BURN;
+
+	/** Whether a knife is any use for the chosen goal. */
+	boolean isNeedKnife()
+	{
+		return goal != Goal.NEVER_FLETCH;
+	}
 }

@@ -57,9 +57,6 @@ enum Target
 	/** The sprouting roots that give bruma herbs. */
 	HERB_ROOTS,
 
-	/** The doors of Dinh, towards the safe area. */
-	DOORS,
-
 	/** A rejuvenation potion in the bag. */
 	BAG_POTION,
 

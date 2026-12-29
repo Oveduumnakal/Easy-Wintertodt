@@ -31,7 +31,6 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 import net.runelite.api.Client;
-import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
@@ -44,19 +43,21 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 class StepPanel extends Overlay
 {
 	private final Client client;
-	private final ItemManager itemManager;
 	private final EasyWintertodtConfig config;
 	private final PanelResize resize = new PanelResize();
 	private final Countdown countdown;
-	private PanelPainter painter;
+	private final PanelPainter painter;
+	private final GameDisplayHider display;
 	private volatile PanelModel model;
 
 	@Inject
-	StepPanel(Client client, ItemManager itemManager, EasyWintertodtConfig config, Countdown countdown)
+	StepPanel(Client client, PanelPainter painter, GameDisplayHider display, EasyWintertodtConfig config,
+			Countdown countdown)
 	{
 		this.countdown = countdown;
 		this.client = client;
-		this.itemManager = itemManager;
+		this.painter = painter;
+		this.display = display;
 		this.config = config;
 		setPosition(OverlayPosition.TOP_CENTER);
 		setPriority(PRIORITY_HIGH);
@@ -98,9 +99,7 @@ class StepPanel extends Overlay
 		if (shown == null || !config.showPanel())
 			return null;
 
-		if (painter == null)
-			painter = new PanelPainter(PanelIcon.pictures(itemManager));
-
+		painter.setDanger(config.dangerColor());
 		Dimension preferred = getPreferredSize();
 		Dimension size = resize.update(preferred);
 		if (preferred != null && !preferred.equals(size))
@@ -112,17 +111,44 @@ class StepPanel extends Overlay
 					.countdown(countdown.seconds(now))
 					.build();
 
+		int viewLeft = client.getViewportXOffset();
+		setPosition(place(display.rightEdge(), viewLeft + (client.getViewportWidth() - size.width) / 2));
 		double scale = resize.scale();
 		painter.paint(graphics, shown, scale, now);
 		if (shown.isLobby() && shown.getRewards() >= 0)
 		{
-			int viewRight = client.getViewportXOffset() + client.getViewportWidth();
+			int viewRight = viewLeft + client.getViewportWidth();
 			Point2D spot = RewardsPlace.of(corner(), getBounds().x, viewRight, scale);
 			painter.paintRewards(graphics, shown.getRewards(), shown.getRewardsEarned(), spot.getX(), spot.getY(),
 					scale);
 		}
 
 		return size;
+	}
+
+	/**
+	 * Where the card goes until the player moves it: the top middle, or above the chat box when the game's own display
+	 * is in the way there.
+	 *
+	 * @param displayRight the right edge of the game's display, 0 when it is hidden
+	 * @param cardLeft     the left edge of a card in the top middle
+	 */
+	static OverlayPosition place(int displayRight, int cardLeft)
+	{
+		return displayRight > cardLeft ? OverlayPosition.ABOVE_CHATBOX_RIGHT : OverlayPosition.TOP_CENTER;
+	}
+
+	/** What the card shows, or {@code null} for nothing. */
+	PanelModel getModel()
+	{
+		return model;
+	}
+
+	/** RuneLite saves the place and size under this name, so it must differ from every other plugin's. */
+	@Override
+	public String getName()
+	{
+		return "EasyWintertodtPanel";
 	}
 
 	/** The corner the card is snapped to, or null when the player put it somewhere else. */

@@ -1,7 +1,8 @@
 <p align="center"><img src="docs/banner.jpg" alt="Easy Wintertodt" width="600"></p>
 
 Easy Wintertodt is a RuneLite plugin for mass Wintertodt games. It shows you the next click, gets you to 500
-points with as few fletches as possible, and then switches you to burning plain roots for Firemaking XP.
+points with as few fletches as possible, and then switches you to burning plain roots for Firemaking XP. It only
+shows you what to do: every click is yours.
 
 ![The start of a round: the roots to chop, how many, and where to stand](docs/game-chop.jpg)
 
@@ -14,21 +15,24 @@ points with as few fletches as possible, and then switches you to burning plain 
   The panel counts how many roots you still need to fletch to reach 500, from your real points and what is in your
   bag. A sound tells you when to stop.
 
-  With no knife the round is played with plain roots instead: chop, feed, repeat.
+  With no knife the round is played with plain roots instead: chop, feed, repeat. The "Goal" setting can also keep you
+  fletching after 500, or leave the knife out of every round.
 
   ![The panel during fletching](docs/panel-fletch.png)
 
 - **Chop and burn after 500**
 
-  Once 500 points are secured the ring turns green and the knife is left alone. The panel shows how many roots still
-  fit in the time left, and says "Feed now" when it is time to empty your bag.
+  Reaching 500 plays its own sound and turns the ring green, and the knife is left alone. The panel shows the rewards
+  your points are worth so far, how many roots still fit, about how long the round will last, and "Feed now" when it is
+  time to empty your bag.
 
   ![Chopping and burning after 500 points](docs/game-burn.jpg)
 
 - **Highlights in the arena and in your bag**
 
   The brazier, roots or bag items for the next step glow. The glow fades while you are already doing the right thing.
-  Set how thick the outline is with "Outline width".
+  An arrow at the edge of the view points to a next click you cannot see, and the inventory tab is outlined when the
+  next click is in a closed bag. Set the colours and how thick the outline is in the settings.
 
 - **Where to stand**
 
@@ -39,8 +43,10 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 - **A count where you are looking**
 
-  A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed.
-  The last 5 seconds before a round are counted down over your brazier.
+  A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed. It moves aside
+  when it would cover you or the tile to stand on.
+  The last 5 seconds before a round are counted down over your brazier. When it goes out, so are the 2.4 seconds in
+  which you can still start relighting it for the points, also while you are chopping.
 
   ![The floating cards](docs/floating-cards.png)
 
@@ -51,7 +57,7 @@ points with as few fletches as possible, and then switches you to burning plain 
 - **Everything you are missing, all at once**
 
   Between rounds every crate you still need is outlined, together with the sprouting roots for potions. Each outline
-  goes away as soon as you have the item.
+  goes away as soon as you have the item. The panel also counts your warm clothing, up to the four pieces that help.
 
   ![The crates and the sprouting roots you still need](docs/game-crates.jpg)
 
@@ -71,12 +77,12 @@ points with as few fletches as possible, and then switches you to burning plain 
 - **No potion**
 
   Starting a round with no potion and no food plays the danger sound. A red potion stays on the panel, and the potion
-  crate and sprouting roots stay outlined in red, until you have one.
+  crate and sprouting roots stay outlined in red, until you have one. Red is the default "Danger colour".
 
 - **Low warmth**
 
-  The potion glows red when your warmth gets low, or your food if you have no potion left. The level is worked out from
-  your Firemaking level, warm clothing and the lit braziers, or you can set your own.
+  The whole panel turns red and the potion glows when your warmth gets low, or your food if you have no potion left.
+  The level is worked out from your Firemaking level, warm clothing and the lit braziers, or you can set your own.
 
   ![The panel at low warmth](docs/panel-low-warmth.png)
 
@@ -87,9 +93,9 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 ### Sounds
 
-- **Click again, step done and danger**
+- **Click again, step done, 500 reached and danger**
 
-  Three short sounds with their own volume. "Step done" plays when it is time to stop chopping or fletching.
+  Four short sounds with their own volume. "Step done" plays when it is time to stop chopping or fletching.
   "Important only" drops the idle sound. A RuneLite notification can be sent as well.
 
 ### Display
@@ -107,7 +113,8 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 RuneLite's own plugins can sound for the same events. To hear only this plugin, turn these off:
 
-- **Wintertodt:** the damage, full inventory, empty inventory, brazier extinguish and round notifications
+- **Wintertodt:** the damage, full inventory, empty inventory, brazier extinguish and round notifications, and
+  "Show overlay", which shows the same things as our panel
 - **Idle Notifier:** idle animation notifications
 
 ## Credits

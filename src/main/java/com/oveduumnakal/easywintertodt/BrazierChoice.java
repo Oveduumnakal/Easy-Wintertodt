@@ -29,18 +29,27 @@ import java.util.Collection;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Which brazier is the player's: last round's, else the nearest, locked when a round starts with the player next to
- * it, and changed when the player lights, repairs or feeds another. A player who is still elsewhere at the start, such
- * as at the crates, has not chosen yet, so the choice follows them until they use a brazier. Only the spot is kept,
- * since the object is replaced whenever the brazier changes.
+ * Which brazier is the player's: the one they are next to when a round starts, else last round's, else the nearest. It
+ * changes when the player lights, repairs or feeds another, or chops at another corner's roots. A player who is
+ * elsewhere at their first round's start, such as at the crates, has not chosen yet, so the choice follows
+ * them. Only the spot is kept, since the object is replaced whenever the brazier changes.
  */
 final class BrazierChoice
 {
 	/** The most tiles from a brazier's centre at which an action counts as being done to it. Unconfirmed in game. */
 	static final int WORKING_RANGE = 5;
 
+	/** The most tiles from a brazier at which roots belong to its corner. The next corner is about 17 tiles away. */
+	static final int CORNER_RANGE = 12;
+
+	/** Ticks of chopping that show the player means to work in a corner. */
+	static final int CHOP_TICKS = 3;
+
 	private WorldPoint point;
 	private boolean locked;
+
+	/** Ticks in a row spent chopping. */
+	private int chopTicks;
 
 	/**
 	 * Takes in one tick.
@@ -54,9 +63,12 @@ final class BrazierChoice
 	void update(WorldPoint player, Collection<WorldPoint> braziers, Activity activity, boolean roundStart)
 	{
 		WorldPoint nearest = nearest(player, braziers);
+		int away = nearest == null ? Integer.MAX_VALUE : player.distanceTo2D(nearest);
 		boolean working = activity == Activity.LIGHTING || activity == Activity.REPAIRING
 				|| activity == Activity.FEEDING;
-		if (nearest != null && working && player.distanceTo2D(nearest) <= WORKING_RANGE)
+		chopTicks = activity == Activity.CHOPPING ? chopTicks + 1 : 0;
+		boolean here = away <= WORKING_RANGE && (working || roundStart);
+		if (here || away <= CORNER_RANGE && chopTicks >= CHOP_TICKS)
 		{
 			point = nearest;
 			locked = true;
@@ -65,9 +77,6 @@ final class BrazierChoice
 		{
 			point = nearest;
 		}
-
-		if (roundStart && point != null && player != null && player.distanceTo2D(point) <= WORKING_RANGE)
-			locked = true;
 	}
 
 	/**
@@ -85,6 +94,7 @@ final class BrazierChoice
 	{
 		point = null;
 		locked = false;
+		chopTicks = 0;
 	}
 
 	/**

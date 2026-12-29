@@ -199,7 +199,10 @@ public class RoundReplayTest
 		assertEquals(1, sounds);
 	}
 
-	/** Joined with 0 points and too little time: the goal is given up well before the bag is fletched. */
+	/**
+	 * Joined with 0 points and too little time: the goal is given up well before the bag is fletched, though only once
+	 * even a round a quarter longer than measured would be too short.
+	 */
 	@Test
 	public void aHopelessRoundIsGivenUpEarly() throws IOException
 	{
@@ -210,6 +213,6 @@ public class RoundReplayTest
 				given = Math.min(given, tick.facts.getTick());
 		}
 
-		assertTrue("given up at " + given, given <= 345);
+		assertTrue("given up at " + given, given <= 360);
 	}
 }

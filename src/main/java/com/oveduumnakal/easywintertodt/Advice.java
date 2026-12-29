@@ -38,6 +38,12 @@ class Advice
 	/** What the player should be doing. */
 	Step step;
 
+	/**
+	 * What the bag calls for, also while a step such as drinking or healing goes before it; {@code null} when that is
+	 * not known.
+	 */
+	Step bagStep;
+
 	/** The step's name, at most 16 characters. */
 	@Builder.Default
 	String title = "";
@@ -59,6 +65,10 @@ class Advice
 	/** The next clicks, outlined with a glow. */
 	@Builder.Default
 	Set<Target> targets = Collections.emptySet();
+
+	/** The targets that are only missing supplies, shown along with the step's own next click. */
+	@Builder.Default
+	Set<Target> supplies = Collections.emptySet();
 
 	/** Second cues while gathering, outlined with no glow. */
 	@Builder.Default

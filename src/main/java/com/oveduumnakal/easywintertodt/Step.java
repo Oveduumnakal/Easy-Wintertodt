@@ -30,6 +30,9 @@ enum Step
 	/** Not in the Wintertodt area; nothing to show. */
 	OUTSIDE,
 
+	/** The game's own numbers cannot be read, so nothing can be advised. */
+	UNREADABLE,
+
 	/** Between rounds, with something still to collect. */
 	PREP,
 

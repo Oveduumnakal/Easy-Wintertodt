@@ -45,6 +45,21 @@ final class Timings
 	/** Walking or running one tile, counted as one tick. Unconfirmed in game. */
 	static final double WALK_TILE = 0.6;
 
+	/** Running one tile, for trips with an empty bag, where the spare time covers a player who walks. */
+	static final double RUN_TILE = 0.3;
+
+	/** Lighting a brazier once beside it, with the click. */
+	static final double LIGHT = 2.4;
+
+	/** Fetching a tool from the crates and coming back, about 16 tiles each way. */
+	static final double TOOL_TRIP = 12;
+
+	/** Making a potion at the crates and coming back. Two potions took 13 seconds without the way back. */
+	static final double POTION_TRIP = 15;
+
+	/** Game time between two standard hits, from the wiki's 10 ticks. */
+	static final double STANDARD_HIT = 6;
+
 	/** Spare time kept at the end of a round. */
 	static final double MARGIN = 3;
 
@@ -68,6 +83,12 @@ final class Timings
 	static double feed(int items)
 	{
 		return Math.max(0, items) * FEED;
+	}
+
+	/** Returns the time to run {@code tiles} tiles; an unknown distance (-1) counts as 10 tiles. */
+	static double run(int tiles)
+	{
+		return (tiles < 0 ? UNKNOWN_TILES : tiles) * RUN_TILE;
 	}
 
 	/** Returns the time to move {@code tiles} tiles; an unknown distance (-1) counts as 10 tiles. */

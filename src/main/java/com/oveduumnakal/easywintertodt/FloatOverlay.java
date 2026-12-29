@@ -26,6 +26,10 @@ package com.oveduumnakal.easywintertodt;
 
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.Shape;
+import java.awt.geom.Rectangle2D;
+import java.util.ArrayList;
+import java.util.List;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -34,7 +38,8 @@ import net.runelite.api.Perspective;
 import net.runelite.api.Player;
 import net.runelite.api.Point;
 import net.runelite.api.TileObject;
-import net.runelite.client.game.ItemManager;
+import net.runelite.api.coords.LocalPoint;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
@@ -75,25 +80,40 @@ final class FloatOverlay extends Overlay
 
 	private static final double BOB_PIXELS = 3;
 
+	/** The player's height in the game's units. */
+	private static final int PLAYER_HEIGHT = 200;
+
+	/** How much of their tile's width on the screen the player takes up. */
+	private static final double PLAYER_WIDTH = 0.7;
+
 	private final Client client;
-	private final ItemManager itemManager;
 	private final ArenaTracker arena;
 	private final Countdown countdown;
-	private PanelPainter painter;
+	private final RelightWindow relight;
+	private final PanelPainter painter;
 	private FloatModel step;
 	private Target target;
 	private boolean atPlayer;
 	private boolean waiting;
+	private boolean relighting;
 	private FloatModel rewards;
 	private int cartHeight;
 
+	/** Where the step's card is moved to, so it covers neither the player nor the tile to stand on. */
+	private final CardPlace place = new CardPlace();
+	private TileObject placedAt;
+	private final StandTile stand;
+
 	@Inject
-	FloatOverlay(Client client, ItemManager itemManager, ArenaTracker arena, Countdown countdown)
+	FloatOverlay(Client client, PanelPainter painter, ArenaTracker arena, Countdown countdown,
+			RelightWindow relight, StandTile stand)
 	{
 		this.client = client;
-		this.itemManager = itemManager;
+		this.painter = painter;
 		this.arena = arena;
 		this.countdown = countdown;
+		this.relight = relight;
+		this.stand = stand;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(PRIORITY_HIGH);
@@ -124,6 +144,16 @@ final class FloatOverlay extends Overlay
 	}
 
 	/**
+	 * Sets whether the time to relight the player's brazier is counted down over it.
+	 *
+	 * @param wanted true while the player can still go and light it
+	 */
+	void setRelight(boolean wanted)
+	{
+		relighting = wanted;
+	}
+
+	/**
 	 * Sets the card over the reward cart.
 	 *
 	 * @param owed the rewards owed, or below 0 for no card
@@ -138,25 +168,34 @@ final class FloatOverlay extends Overlay
 	public Dimension render(Graphics2D graphics)
 	{
 		boolean overRoots = target == Target.ROOTS;
-		if (step != null)
+		FloatModel out = relighting ? FloatModel.relight(relight.left(System.currentTimeMillis())) : null;
+		TileObject outBrazier = out == null ? null : arena.object(Target.MY_BRAZIER);
+		if (outBrazier != null)
+			draw(graphics, out, outBrazier, brazierHeight(outBrazier.getId()), false);
+
+		if (step != null && (outBrazier == null || overRoots))
 		{
 			TileObject object = overRoots && atPlayer ? arena.nearestRoots() : arena.object(target);
+			if (object != placedAt)
+				place.reset();
+
+			placedAt = object;
 			if (object != null)
-				draw(graphics, step, object, overRoots ? ROOTS_HEIGHT : brazierHeight(object.getId()));
+				draw(graphics, step, object, overRoots ? ROOTS_HEIGHT : brazierHeight(object.getId()), true);
 		}
 
 		TileObject brazier = waiting ? arena.object(Target.MY_BRAZIER) : null;
 		FloatModel start = FloatModel.start(countdown.seconds(System.currentTimeMillis()));
 		if (brazier != null && start != null)
-			draw(graphics, start, brazier, brazierHeight(brazier.getId()));
+			draw(graphics, start, brazier, brazierHeight(brazier.getId()), false);
 
 		if (rewards != null && isNear(arena.rewardCart()))
-			draw(graphics, rewards, arena.rewardCart(), cartHeight);
+			draw(graphics, rewards, arena.rewardCart(), cartHeight, false);
 
 		return null;
 	}
 
-	private void draw(Graphics2D graphics, FloatModel model, TileObject object, int height)
+	private void draw(Graphics2D graphics, FloatModel model, TileObject object, int height, boolean yielding)
 	{
 		if (object == null || object.getPlane() != client.getTopLevelWorldView().getPlane())
 			return;
@@ -166,11 +205,43 @@ final class FloatOverlay extends Overlay
 		if (tip == null)
 			return;
 
-		if (painter == null)
-			painter = new PanelPainter(PanelIcon.pictures(itemManager));
+		long now = System.currentTimeMillis();
+		double scale = scale(client.getScale());
+		double aside = 0;
+		if (yielding)
+		{
+			double width = painter.floatWidth(model) * scale;
+			double tall = (PanelPainter.FLOAT_H + PanelPainter.FLOAT_TAIL) * scale;
+			Rectangle2D card = new Rectangle2D.Double(tip.getX() - width / 2, tip.getY() - tall, width, tall);
+			int left = client.getViewportXOffset();
+			aside = place.update(card, keptInSight(), left, left + client.getViewportWidth(), now);
+		}
 
-		painter.paintFloat(graphics, model, tip.getX(), tip.getY() - bob(System.currentTimeMillis()),
-				scale(client.getScale()));
+		painter.paintFloat(graphics, model, tip.getX(), tip.getY() - bob(now), scale, aside);
+	}
+
+	/** The player and, while they still have to go there, the tile to stand on. */
+	private List<Rectangle2D> keptInSight()
+	{
+		List<Rectangle2D> kept = new ArrayList<>();
+		Player player = client.getLocalPlayer();
+		if (player == null)
+			return kept;
+
+		LocalPoint feet = player.getLocalLocation();
+		Shape ground = Perspective.getCanvasTilePoly(client, feet);
+		Point head = Perspective.localToCanvas(client, feet, client.getTopLevelWorldView().getPlane(), PLAYER_HEIGHT);
+		if (ground != null && head != null)
+			kept.add(body(ground.getBounds2D(), head.getY()));
+
+		WorldPoint tile = stand.get();
+		LocalPoint local = tile == null || tile.equals(player.getWorldLocation()) ? null
+				: LocalPoint.fromWorld(client.getTopLevelWorldView(), tile);
+		Shape shape = local == null ? null : Perspective.getCanvasTilePoly(client, local);
+		if (shape != null)
+			kept.add(shape.getBounds2D());
+
+		return kept;
 	}
 
 	private boolean isNear(TileObject cart)
@@ -189,6 +260,21 @@ final class FloatOverlay extends Overlay
 	static double scale(int zoom)
 	{
 		return Math.max(0.85, Math.min(1.4, Math.sqrt(zoom / NORMAL_ZOOM)));
+	}
+
+	/**
+	 * A box around the player. It is taken from their tile, not from their outline: that one changes with every swing
+	 * of the axe, and the card would swing along.
+	 *
+	 * @param ground the bounds of the player's tile on the screen
+	 * @param head   how high on the screen the player reaches
+	 * @return the box
+	 */
+	static Rectangle2D body(Rectangle2D ground, double head)
+	{
+		double width = ground.getWidth() * PLAYER_WIDTH;
+		return new Rectangle2D.Double(ground.getCenterX() - width / 2, head, width,
+				Math.max(1, ground.getCenterY() - head));
 	}
 
 	/**

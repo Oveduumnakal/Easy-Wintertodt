@@ -27,26 +27,32 @@ package com.oveduumnakal.easywintertodt;
 /** The line shown for a few seconds after a round. */
 final class RoundResult
 {
-	/** Points past the goal for each percent of an extra reward roll. */
+	/** Points for each percent of an extra reward roll. */
 	private static final int POINTS_PER_PERCENT = 5;
 
 	private RoundResult()
 	{
 	}
 
-	/**
-	 * Returns a line such as "612 points, +22% extra roll". The second part is left off below 505 points, and the
-	 * line is empty when the points are unknown (-1).
-	 */
+	/** Returns a line such as "612 points, 2 rewards +22%", which is empty when the points are unknown (-1). */
 	static String line(int points)
 	{
-		if (points < 0)
-			return "";
+		return points < 0 ? "" : points + " points, " + rewards(points);
+	}
 
-		int percent = Math.max(0, points - FletchPlan.GOAL) / POINTS_PER_PERCENT;
-		if (percent == 0)
-			return points + " points";
+	/**
+	 * Returns the rewards a score earns, such as "2 rewards +22%", where the percentage is the chance of one more. The
+	 * wiki gives two at 500 points and one more for every further 500.
+	 *
+	 * @param points the points scored
+	 */
+	static String rewards(int points)
+	{
+		if (points < FletchPlan.GOAL)
+			return "no reward";
 
-		return points + " points, +" + percent + "% extra roll";
+		int percent = points % FletchPlan.GOAL / POINTS_PER_PERCENT;
+
+		return points / FletchPlan.GOAL + 1 + " rewards" + (percent == 0 ? "" : " +" + percent + "%");
 	}
 }

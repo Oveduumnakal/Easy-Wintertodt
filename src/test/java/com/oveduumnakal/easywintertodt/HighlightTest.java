@@ -107,13 +107,14 @@ public class HighlightTest
 				.step(Step.PREP)
 				.tone(Tone.ACTION)
 				.targets(EnumSet.of(Target.CRATE_AXE, Target.MY_BRAZIER))
+				.supplies(EnumSet.of(Target.CRATE_AXE))
 				.build();
 		HighlightState state = new HighlightState();
 
-		state.update(advice, Activity.IDLE, AMBER, false, true);
+		state.update(advice, Activity.IDLE, AMBER, HighlightState.DANGER, false, true);
 		assertEquals(EnumSet.of(Target.CRATE_AXE), state.targets());
 
-		state.update(advice, Activity.IDLE, AMBER, true, false);
+		state.update(advice, Activity.IDLE, AMBER, HighlightState.DANGER, true, false);
 		assertEquals(EnumSet.of(Target.MY_BRAZIER), state.targets());
 		assertEquals(AMBER, state.color());
 	}
@@ -128,12 +129,12 @@ public class HighlightTest
 				.targets(EnumSet.of(Target.BAG_POTION))
 				.build();
 
-		state.update(drink, Activity.FEEDING, AMBER, true, true);
+		state.update(drink, Activity.FEEDING, AMBER, HighlightState.DANGER, true, true);
 
 		assertEquals(HighlightState.DANGER, state.color());
 		assertTrue(state.isUrgent());
 		assertFalse(state.isBusy());
-		assertEquals(HighlightState.HEAL, HighlightState.colorOf(Tone.HEAL, AMBER));
+		assertEquals(HighlightState.HEAL, HighlightState.colorOf(Tone.HEAL, AMBER, Color.PINK));
 	}
 
 	@Test
@@ -146,14 +147,14 @@ public class HighlightTest
 				.outlines(EnumSet.of(Target.MY_BRAZIER, Target.ROOTS))
 				.build();
 
-		state.update(chop, Activity.CHOPPING, AMBER, true, true);
+		state.update(chop, Activity.CHOPPING, AMBER, HighlightState.DANGER, true, true);
 		assertTrue(state.isBusy());
 		assertEquals(EnumSet.of(Target.MY_BRAZIER), state.outlines());
 
 		Advice outside = Advice.builder()
 				.step(Step.OUTSIDE)
 				.build();
-		state.update(outside, Activity.IDLE, AMBER, true, true);
+		state.update(outside, Activity.IDLE, AMBER, HighlightState.DANGER, true, true);
 		assertTrue(state.targets().isEmpty());
 		assertTrue(state.outlines().isEmpty());
 	}
@@ -215,13 +216,66 @@ public class HighlightTest
 				roundLog.changed(scored, Step.FEED, false));
 	}
 
-	/** White is lost on the snow, so the missing potion's outlines are red. */
+	/** White is lost on the snow, so the missing potion's outlines have the danger colour, from the start. */
 	@Test
-	public void missingPotionIsOutlinedInRed()
+	public void aMissingPotionHasTheDangerColour()
 	{
-		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.CRATE_POTION, Color.ORANGE));
-		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.HERB_ROOTS, Color.ORANGE));
-		assertEquals(HighlightState.DANGER, HighlightState.outlineColor(Target.BAG_MIX, Color.ORANGE));
-		assertEquals(Color.ORANGE, HighlightState.outlineColor(Target.MY_BRAZIER, Color.ORANGE));
+		HighlightState state = new HighlightState();
+		Advice start = Advice.builder()
+				.step(Step.CHOP)
+				.tone(Tone.ACTION)
+				.noPotion(true)
+				.targets(EnumSet.of(Target.ROOTS, Target.CRATE_KNIFE, Target.CRATE_POTION))
+				.supplies(EnumSet.of(Target.CRATE_KNIFE, Target.CRATE_POTION))
+				.build();
+		state.update(start, Activity.CHOPPING, AMBER, Color.PINK, true, true);
+
+		assertEquals(Color.PINK, state.color(Target.CRATE_POTION));
+		assertEquals(AMBER, state.color(Target.CRATE_KNIFE));
+		assertEquals(AMBER, state.color(Target.ROOTS));
+		assertEquals(Color.PINK, state.outlineColor(Target.HERB_ROOTS, AMBER));
+		assertEquals(Color.PINK, state.outlineColor(Target.BAG_MIX, AMBER));
+		assertEquals(AMBER, state.outlineColor(Target.MY_BRAZIER, AMBER));
+	}
+
+	/** Chopping fades the roots only: the crates are still missing something. */
+	@Test
+	public void suppliesDoNotFade()
+	{
+		assertTrue(HighlightState.isFading(Target.ROOTS));
+		assertFalse(HighlightState.isFading(Target.CRATE_KNIFE));
+		assertFalse(HighlightState.isFading(Target.HERB_ROOTS));
+	}
+
+	/** With "Highlight missing supplies" off, a crate that is the next click itself still shows. */
+	@Test
+	public void theStepsOwnCrateIsNoSupply()
+	{
+		HighlightState state = new HighlightState();
+		Advice axe = Advice.builder()
+				.step(Step.GET)
+				.tone(Tone.ACTION)
+				.targets(EnumSet.of(Target.CRATE_AXE, Target.CRATE_KNIFE))
+				.supplies(EnumSet.of(Target.CRATE_KNIFE))
+				.build();
+		state.update(axe, Activity.IDLE, AMBER, Color.PINK, true, false);
+
+		assertEquals(EnumSet.of(Target.CRATE_AXE), state.targets());
+	}
+
+	@Test
+	public void theBagIsWantedUntilThePlayerIsBusy()
+	{
+		HighlightState state = new HighlightState();
+		Advice fletch = Advice.builder()
+				.step(Step.FLETCH)
+				.tone(Tone.ACTION)
+				.targets(EnumSet.of(Target.BAG_FLETCH))
+				.build();
+		state.update(fletch, Activity.IDLE, AMBER, Color.PINK, true, true);
+		assertEquals(Target.BAG_FLETCH, state.bagTarget());
+
+		state.update(fletch, Activity.FLETCHING, AMBER, Color.PINK, true, true);
+		assertEquals(null, state.bagTarget());
 	}
 }

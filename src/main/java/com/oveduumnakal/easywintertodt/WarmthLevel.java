@@ -65,6 +65,28 @@ final class WarmthLevel
 	}
 
 	/**
+	 * Returns whether warmth stays above 0 through every standard hit that can still land in a time. Snowfall is left
+	 * out: it is announced and can be stepped away from.
+	 *
+	 * @param warmth the warmth now
+	 * @param seconds the time to get through
+	 * @param firemakingLevel the player's level; 0 or less when unknown, which is never safe
+	 * @param warmItems the warm items worn
+	 * @param litBraziers the braziers burning
+	 */
+	static boolean survives(int warmth, double seconds, int firemakingLevel, int warmItems, int litBraziers)
+	{
+		if (warmth < 0 || firemakingLevel <= 0)
+			return false;
+
+		int warm = Math.max(0, Math.min(MAX_WARM_ITEMS, warmItems));
+		int help = Math.min(MAX_BRAZIER_HELP, 2 * Math.max(0, litBraziers));
+		int standard = (16 - warm - help) * 1000 / firemakingLevel;
+		int hits = (int) (seconds / Timings.STANDARD_HIT) + 1;
+		return warmth * 10 > hits * standard;
+	}
+
+	/**
 	 * Returns whether a low-warmth warning is over: warmth is well above the level, or a dose just lifted it to the
 	 * level or above.
 	 *

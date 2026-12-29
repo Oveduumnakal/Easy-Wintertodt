@@ -179,7 +179,7 @@ public class StepAdvisorTest
 		RoundSnapshot s = Snapshots.holding(100, 0, 0)
 				.toBuilder()
 				.doses(0)
-				.secondsLeft(120)
+				.secondsLeft(100)
 				.build();
 		assertFalse(advise(s).isXpOnly());
 		assertTrue(advise(s.toBuilder()
@@ -483,7 +483,7 @@ public class StepAdvisorTest
 		assertEquals("15 left", after.getNumber());
 		check(warm(s, 30).toBuilder()
 				.doses(0)
-				.build(), Step.GO_SAFE, "Go to safe area", "30%", Target.DOORS, Target.CRATE_POTION);
+				.build(), Step.GO_SAFE, "Go to safe area", "30%", Target.CRATE_POTION);
 	}
 
 	/** In the safe area with no doses the potion steps are walked through. */
@@ -533,7 +533,8 @@ public class StepAdvisorTest
 				.forecastMeasured(true)
 				.build());
 		assertTrue(measured.isXpOnly());
-		assertEquals("XP only", measured.getTitle());
+		assertEquals("Chop", measured.getTitle());
+		assertEquals("500 out of reach", measured.getHint());
 		assertEquals(Step.CHOP, measured.getStep());
 
 		Advice later = advise(late.toBuilder()
@@ -695,7 +696,7 @@ public class StepAdvisorTest
 	{
 		RoundSnapshot s = Snapshots.holding(300, 10, 0);
 		assertEquals(Step.CHOP, advise(s.toBuilder()
-				.secondsLeft(45)
+				.secondsLeft(120)
 				.build()).getStep());
 		check(s.toBuilder()
 				.secondsLeft(38)
@@ -767,7 +768,7 @@ public class StepAdvisorTest
 				.build()).getStep());
 	}
 
-	/** Short of the goal near the end, the missing points and the quickest fix are shown. */
+	/** Short of the goal near the end, the missing points are shown next to the score. */
 	@Test
 	public void shortfallHint()
 	{
@@ -775,17 +776,7 @@ public class StepAdvisorTest
 				.toBuilder()
 				.secondsLeft(25)
 				.build();
-		assertEquals("40 short", advise(s).getHint());
-		assertEquals("40 short: heal +75", advise(s.toBuilder()
-				.myPyromancerDown(true)
-				.inCorner(false)
-				.build()).getHint());
-		assertEquals("40 short: relight +25", advise(s.toBuilder()
-				.myBrazier(BrazierState.UNLIT)
-				.build()).getHint());
-		assertEquals("40 short: repair +25", advise(s.toBuilder()
-				.myBrazier(BrazierState.BROKEN)
-				.build()).getHint());
+		assertEquals("460 / 500, 40 short", advise(s).getHint());
 		assertEquals("", advise(s.toBuilder()
 				.secondsLeft(120)
 				.build()).getHint());
@@ -853,7 +844,7 @@ public class StepAdvisorTest
 				.unfinishedPotions(1)
 				.warmth(20)
 				.build();
-		assertEquals(EnumSet.of(Target.DOORS, Target.HERB_ROOTS), advise(s).getTargets());
+		assertEquals(EnumSet.of(Target.HERB_ROOTS), advise(s).getTargets());
 	}
 
 	/** After the goal, "Feed now" comes as soon as not one more root fits. */
@@ -912,7 +903,7 @@ public class StepAdvisorTest
 				.doses(0)
 				.build();
 		assertTrue(advise(s.toBuilder()
-				.secondsLeft(66)
+				.secondsLeft(52)
 				.build()).isXpOnly());
 	}
 
@@ -939,5 +930,217 @@ public class StepAdvisorTest
 				.dosesWanted(0)
 				.build();
 		assertFalse(advise(none).isNoPotion());
+	}
+
+	private Advice after(RoundSnapshot s, int ticks)
+	{
+		Advice advice = null;
+		for (int i = 0; i < ticks; i++)
+			advice = advise(s);
+
+		return advice;
+	}
+
+	/** Old advice stays for a few ticks only; then the player is told, until the numbers are back. */
+	@Test
+	public void unreadableNumbersAreSaid()
+	{
+		RoundSnapshot fine = Snapshots.holding(200, 25, 0);
+		RoundSnapshot noEnergy = fine.toBuilder()
+				.phase(RoundPhase.UNKNOWN)
+				.energy(-1)
+				.build();
+		RoundSnapshot noPoints = fine.toBuilder()
+				.points(-1)
+				.build();
+		for (RoundSnapshot broken : new RoundSnapshot[] {noEnergy, noPoints})
+		{
+			advisor.reset();
+			assertEquals(Step.FLETCH, advise(fine).getStep());
+			assertEquals(Step.FLETCH, after(broken, 5).getStep());
+			Advice told = advise(broken);
+			assertEquals(Step.UNREADABLE, told.getStep());
+			assertTrue(told.getTargets().isEmpty());
+			assertEquals(Step.DRINK, advise(warm(broken, 20)).getStep());
+			assertEquals(Step.FLETCH, advise(fine).getStep());
+		}
+	}
+
+	/** The winning kindling is fed first when no potion trip fits, but never at the risk of freezing. */
+	@Test
+	public void theLastLoadGoesBeforeAPotionTrip()
+	{
+		RoundSnapshot s = warm(Snapshots.holding(450, 0, 2), 29).toBuilder()
+				.freeSlots(0)
+				.doses(0)
+				.secondsLeft(10)
+				.build();
+		assertEquals(Step.FEED, advise(s).getStep());
+		assertEquals(Step.GO_SAFE, advise(warm(s, 5)).getStep());
+		assertEquals(Step.GO_SAFE, advise(s.toBuilder()
+				.secondsLeft(100)
+				.build()).getStep());
+		assertEquals(Step.GO_SAFE, advise(s.toBuilder()
+				.points(400)
+				.build()).getStep());
+		assertEquals(Step.DRINK, advise(s.toBuilder()
+				.doses(1)
+				.build()).getStep());
+	}
+
+	/** The count goes down with every slot freed, until there is room for both parts of a potion. */
+	@Test
+	public void dropsUntilThereIsRoom()
+	{
+		RoundSnapshot cold = warm(Snapshots.holding(200, 25, 0), 20).toBuilder()
+				.doses(0)
+				.inSafeArea(true)
+				.build();
+		assertEquals("Drop 2 roots", advise(cold).getHint());
+		assertEquals("Drop 1 root", advise(cold.toBuilder()
+				.roots(24)
+				.freeSlots(1)
+				.build()).getHint());
+		assertEquals(Step.GET, advise(cold.toBuilder()
+				.roots(23)
+				.freeSlots(2)
+				.build()).getStep());
+	}
+
+	/** Below the goal too the count is what still fits. */
+	@Test
+	public void theChopCountFollowsTheTimeLeft()
+	{
+		RoundSnapshot s = Snapshots.holding(300, 0, 0);
+		assertEquals("25 left", advise(s).getNumber());
+		advisor.reset();
+		assertEquals("3 left", advise(s.toBuilder()
+				.secondsLeft(26)
+				.build()).getNumber());
+	}
+
+	/** At the brazier the way to the roots and back counts, so no trip is started that cannot pay. */
+	@Test
+	public void noTripThatCannotPay()
+	{
+		RoundSnapshot s = Snapshots.holding(520, 0, 0)
+				.toBuilder()
+				.brazierDistance(1)
+				.loadDistance(16)
+				.build();
+		assertEquals(Step.WAIT, advise(s.toBuilder()
+				.secondsLeft(10)
+				.build()).getStep());
+		advisor.reset();
+		check(s.toBuilder()
+				.secondsLeft(13)
+				.build(), Step.BURN, "Chop and burn", "1 left", Target.ROOTS);
+	}
+
+	/** Neither a tool nor a light is suggested once it cannot be done in time. */
+	@Test
+	public void noErrandsAtTheEnd()
+	{
+		RoundSnapshot join = Snapshots.holding(0, 0, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.brazierDistance(16)
+				.energy(2)
+				.secondsLeft(4)
+				.build();
+		assertEquals(Step.WAIT, advise(join).getStep());
+		assertEquals(Step.LIGHT, advise(join.toBuilder()
+				.secondsLeft(60)
+				.build()).getStep());
+
+		advisor.reset();
+		RoundSnapshot stuck = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.otherBrazierLit(false)
+				.tinderbox(false)
+				.build();
+		assertEquals(Step.GET, advise(stuck).getStep());
+		assertEquals(Step.WAIT_BRAZIER, advise(stuck.toBuilder()
+				.secondsLeft(6)
+				.build()).getStep());
+	}
+
+	/** Joining late, 20 fletched roots are enough; with lots of time the bag is filled. */
+	@Test
+	public void aSmallLoadWhenTimeIsShort()
+	{
+		RoundSnapshot join = Snapshots.holding(0, 0, 0)
+				.toBuilder()
+				.freeSlots(25)
+				.secondsLeft(145)
+				.build();
+		assertEquals("20 left", advise(join).getNumber());
+		assertEquals("25 left", advise(join.toBuilder()
+				.secondsLeft(200)
+				.build()).getNumber());
+		check(Snapshots.holding(0, 20, 0)
+				.toBuilder()
+				.secondsLeft(110)
+				.build(), Step.FLETCH, "Fletch", "20 left", Target.BAG_FLETCH);
+		advisor.reset();
+		assertEquals(Step.CHOP, advise(Snapshots.holding(0, 19, 0)
+				.toBuilder()
+				.activity(Activity.CHOPPING)
+				.build()).getStep());
+	}
+
+	/** Every root is fletched, also after 500, for as long as there is time. */
+	@Test
+	public void keepFletching()
+	{
+		settings = settings.toBuilder()
+				.goal(Goal.KEEP_FLETCHING)
+				.build();
+		check(Snapshots.holding(25, 25, 0), Step.FLETCH, "Fletch", "25 left", Target.BAG_FLETCH);
+		check(Snapshots.holding(600, 25, 0), Step.FLETCH, "Fletch", "25 left", Target.BAG_FLETCH);
+		check(Snapshots.holding(600, 0, 25), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		Advice chop = advise(Snapshots.holding(600, 0, 0));
+		assertEquals("Chop", chop.getTitle());
+		assertEquals(Tone.SECURED, chop.getTone());
+	}
+
+	/** No fletching and no knife wanted, even with one in the bag. */
+	@Test
+	public void neverFletch()
+	{
+		settings = settings.toBuilder()
+				.goal(Goal.NEVER_FLETCH)
+				.build();
+		check(Snapshots.holding(25, 25, 0), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		Advice lobby = advise(Snapshots.active()
+				.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.knife(false)
+				.build());
+		assertEquals(Step.READY, lobby.getStep());
+	}
+
+	/** Making space says what for. */
+	@Test
+	public void makingSpaceSaysWhy()
+	{
+		Advice advice = advise(Snapshots.active()
+				.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.freeSlots(0)
+				.knife(false)
+				.build());
+		assertEquals(Step.MAKE_SPACE, advice.getStep());
+		assertEquals("Drop 1 for the knife", advice.getHint());
+	}
+
+	/** What the bag calls for is known while a warmth step goes before it. */
+	@Test
+	public void theBagStepIsKnownWhileCold()
+	{
+		Advice advice = advise(warm(Snapshots.holding(200, 0, 25), 10));
+		assertEquals(Step.DRINK, advice.getStep());
+		assertEquals(Step.FEED, advice.getBagStep());
 	}
 }

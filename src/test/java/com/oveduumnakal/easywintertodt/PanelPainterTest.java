@@ -45,7 +45,7 @@ public class PanelPainterTest
 {
 	private static final int PAD = 20;
 
-	private final PanelPainter painter = new PanelPainter(icons());
+	private final PanelPainter painter = FaceFixtures.painter(icons());
 
 	private static Map<PanelIcon, BufferedImage> icons()
 	{
@@ -214,15 +214,16 @@ public class PanelPainterTest
 		Font title = PanelPainter.load("fonts/NotoSans-Medium.ttf", Font.PLAIN)
 			.deriveFont(10f);
 		for (String text : new String[] {"Wait for brazier", "Get a tinderbox", "Go to safe area", "Heal pyromancer",
-			"Relight brazier", "Use lit brazier", "Chop and burn"})
+			"Relight brazier", "Use lit brazier", "Chop and burn", "Can't read round"})
 			assertTrue(text, PanelPainter.width(text, title) <= 125);
 
 		Font line = PanelPainter.load("fonts/NotoSans-Regular.ttf", Font.PLAIN)
 			.deriveFont(8.5f);
 		Font number = PanelPainter.load("fonts/NotoSans-Bold.ttf", Font.BOLD)
 			.deriveFont(12f);
-		double room = 125 - PanelPainter.width("+25", number) - 6;
-		assertTrue(PanelPainter.width("499 short: relight +25", line) <= room);
+		assertTrue(PanelPainter.width("500 out of reach", line) <= 125 - PanelPainter.width("25 left", number) - 6);
+		assertTrue(PanelPainter.width("475 / 500, 25 short", line) <= 125 - PanelPainter.width("9 left", number) - 6);
+		assertTrue(PanelPainter.width("1995 \u00b7 4 rewards +99%", line) <= 125);
 	}
 
 	/** The colour near the right end of a bar, which tells its level. */

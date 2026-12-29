@@ -45,6 +45,7 @@ public class GameTextTest
 		assertEquals(-1, GameText.points(null));
 		assertEquals(-1, GameText.points(""));
 		assertEquals(-1, GameText.points("Points"));
+		assertEquals(-1, GameText.points("Points<br>120 / 500"));
 		assertEquals(-1, GameText.points("99999999999"));
 	}
 

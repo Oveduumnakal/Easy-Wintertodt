@@ -54,9 +54,13 @@ final class RewardsPlace
 
 		double right = (PanelPainter.W + PanelPainter.REWARDS_GAP) * scale;
 		double left = -(PanelPainter.REWARDS_W + PanelPainter.REWARDS_GAP) * scale;
-		boolean fits = !isRight(corner) && cardX + right + PanelPainter.REWARDS_W * scale <= viewRight;
+		if (!isRight(corner) && cardX + right + PanelPainter.REWARDS_W * scale <= viewRight)
+			return new Point2D.Double(right, 0);
 
-		return new Point2D.Double(fits || cardX + left < 0 ? right : left, 0);
+		if (cardX + left >= 0)
+			return new Point2D.Double(left, 0);
+
+		return new Point2D.Double(0, (PanelPainter.H + PanelPainter.REWARDS_GAP) * scale);
 	}
 
 	/** Whether a corner is on the right, where the minimap or the bag is beside the card. */

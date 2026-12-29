@@ -76,6 +76,13 @@ class PanelModel
 	/** The Wintertodt's energy, 0 to 100; -1 when unknown. */
 	int energy;
 
+	/** About how many seconds the round will still last; -1 when that has not been measured. */
+	@Builder.Default
+	int secondsLeft = -1;
+
+	/** The points goal was scored just now, so the ring pulses. */
+	boolean cheering;
+
 	/** Seconds until the next round; -1 when unknown. */
 	int countdown;
 
@@ -93,6 +100,10 @@ class PanelModel
 
 	/** The hammer is one of the tools the player wants. */
 	boolean showHammer;
+
+	/** The knife is one of the tools the player wants. */
+	@Builder.Default
+	boolean showKnife = true;
 
 	/** Rejuvenation doses carried. */
 	int doses;

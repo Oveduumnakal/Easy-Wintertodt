@@ -55,6 +55,12 @@ class RoundAlerts
 {
 	private static final Logger log = LoggerFactory.getLogger(RoundAlerts.class);
 
+	/** The shortest idle delay; arriving somewhere and starting to work alone takes up to 3 ticks. */
+	private static final int MIN_IDLE_TICKS = 4;
+
+	/** Ticks the ring pulses after the goal is scored, about 3 seconds. */
+	private static final int CHEER_TICKS = 5;
+
 	private final EasyWintertodtConfig config;
 	private final RuneLiteConfig runeLiteConfig;
 	private final AudioPlayer audioPlayer;
@@ -62,6 +68,7 @@ class RoundAlerts
 	private final BiConsumer<Notification, String> notifications;
 	private final IdleWatch idleWatch = new IdleWatch();
 	private final AlertCauses causes = new AlertCauses();
+	private int cheering;
 
 	@Inject
 	RoundAlerts(EasyWintertodtConfig config, RuneLiteConfig runeLiteConfig, AudioPlayer audioPlayer,
@@ -89,8 +96,9 @@ class RoundAlerts
 	 */
 	void onTick(RoundSnapshot s, Advice a, boolean interrupted)
 	{
-		boolean idleNow = idleWatch.update(s, a, interrupted, config.idleTicks());
+		boolean idleNow = idleWatch.update(s, a, interrupted, Math.max(MIN_IDLE_TICKS, config.idleTicks()));
 		Set<AlertCause> due = causes.due(s, a, idleNow, config.roundStartSeconds());
+		cheering = due.contains(AlertCause.GOAL_REACHED) ? CHEER_TICKS : Math.max(0, cheering - 1);
 		if (due.isEmpty())
 			return;
 
@@ -106,11 +114,18 @@ class RoundAlerts
 		return idleWatch.isStopped();
 	}
 
+	/** Whether the points goal was scored in the last few seconds. */
+	boolean isCheering()
+	{
+		return cheering > 0;
+	}
+
 	/** Forgets everything, on leaving the area, hopping, logging out or shutting down. */
 	void reset()
 	{
 		idleWatch.reset();
 		causes.reset();
+		cheering = 0;
 	}
 
 	/**
