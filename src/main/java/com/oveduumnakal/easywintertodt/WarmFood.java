@@ -39,12 +39,17 @@ import net.runelite.client.plugins.itemstats.stats.Stats;
 
 /**
  * Tells which food restores warmth. By the OSRS wiki that is any food that heals at least 4 Hitpoints, except the
- * triangle sandwich. What a food heals comes from RuneLite's own Item Stats data. Client thread only.
+ * triangle sandwich. What a food heals comes from RuneLite's own Item Stats data, which lacks some hunter meats; all of
+ * those heal enough. Client thread only.
  */
 @Singleton
 final class WarmFood
 {
 	private static final int MIN_HEAL = 4;
+
+	/** The warmth one bite restores, by the OSRS wiki. */
+	private static final int GAIN = 35;
+
 	private static final String EXCEPTION = "triangle sandwich";
 
 	private final Client client;
@@ -70,6 +75,20 @@ final class WarmFood
 	}
 
 	/**
+	 * How much warmth one click on an item restores. Hunter meat restores it twice: at once and again 7 ticks later.
+	 *
+	 * @param itemId the item
+	 * @return the warmth out of 100, 0 for anything but warming food
+	 */
+	int gain(int itemId)
+	{
+		if (!isWarming(itemId))
+			return 0;
+
+		return WintertodtIds.isHunterMeat(itemId) ? 2 * GAIN : GAIN;
+	}
+
+	/**
 	 * How many bag slots hold food that restores warmth.
 	 *
 	 * @param itemIds the item in each slot
@@ -91,7 +110,8 @@ final class WarmFood
 		String name = item.getName()
 				.toLowerCase(Locale.ROOT);
 
-		return isEaten(item) && !name.contains(EXCEPTION) && heals(itemId) >= MIN_HEAL;
+		return isEaten(item) && !name.contains(EXCEPTION)
+				&& (WintertodtIds.isHunterMeat(itemId) || heals(itemId) >= MIN_HEAL);
 	}
 
 	private static boolean isEaten(ItemComposition item)

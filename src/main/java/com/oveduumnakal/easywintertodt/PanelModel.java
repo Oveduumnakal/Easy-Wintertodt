@@ -70,6 +70,9 @@ class PanelModel
 	/** The warmth that counts as low, marked on the bar; 0 for no mark. */
 	int warmthMark;
 
+	/** The warmth one click on the hovered potion or food restores, shown ahead of the bar; 0 for none. */
+	int warmthGain;
+
 	/** Warmth is below the mark. */
 	boolean warmthLow;
 

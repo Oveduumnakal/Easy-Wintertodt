@@ -37,7 +37,7 @@ import java.util.Arrays;
 final class IdleWatch
 {
 	/** Quiet ticks that count as a stop after lighting or fixing a brazier with something to feed it. */
-	private static final int FIXED_TICKS = 2;
+	private static final int FIXED_TICKS = 4;
 
 	private int[] bag;
 

@@ -251,6 +251,36 @@ public class PanelPainterTest
 		assertTrue(low.getRed() > 190 && low.getGreen() < 60);
 	}
 
+	/** The colour of the warmth bar at a level, with something hovered. */
+	private int warmthBar(int warmth, int gain, int level)
+	{
+		PanelModel model = PanelModel.builder()
+			.warmth(warmth)
+			.warmthGain(gain)
+			.build();
+		int x = PAD + (int) (4 * (26 + 1.2 * level));
+		return draw(model, 4, 0).getRGB(x, PAD + (int) (4 * 61.5));
+	}
+
+	@Test
+	public void aHoveredPotionFillsTheBarAheadOnly()
+	{
+		assertEquals("what is there stays", warmthBar(40, 0, 20), warmthBar(40, 30, 20));
+		assertNotEquals("the start of the gain", warmthBar(40, 0, 42), warmthBar(40, 30, 42));
+		assertNotEquals("the end of the gain", warmthBar(40, 0, 68), warmthBar(40, 30, 68));
+		assertEquals("past the gain", warmthBar(40, 0, 73), warmthBar(40, 30, 73));
+		assertNotEquals("solid and gain differ", warmthBar(70, 0, 60), warmthBar(40, 30, 60));
+	}
+
+	@Test
+	public void aHoveredPotionStopsAtAFullBar()
+	{
+		assertNotEquals(warmthBar(90, 0, 97), warmthBar(90, 70, 97));
+		assertEquals("right of the bar", warmthBar(90, 0, 102), warmthBar(90, 70, 102));
+		assertEquals("full already", warmthBar(100, 0, 97), warmthBar(100, 30, 97));
+		assertEquals("unknown warmth", warmthBar(-1, 0, 20), warmthBar(-1, 30, 20));
+	}
+
 	@Test
 	public void energyGoesFromIcyBlueToNavy()
 	{
