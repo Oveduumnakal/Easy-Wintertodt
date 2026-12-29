@@ -1,0 +1,705 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.easywintertodt;
+
+import java.awt.AlphaComposite;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Composite;
+import java.awt.Font;
+import java.awt.FontFormatException;
+import java.awt.GradientPaint;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Draws the card with plain Java2D, so it can be drawn without a client. Everything is laid out at {@link #W} by
+ * {@link #H} and scaled as a whole. Texts that are too long are first set smaller and then cut off with an ellipsis,
+ * so nothing leaves the card. It decides nothing: it shows the model it is given.
+ */
+final class PanelPainter
+{
+	/** The card's width at scale 1. */
+	static final int W = 190;
+
+	/** The card's height at scale 1. */
+	static final int H = 87;
+
+	/** One flash of the edge, the Tithe Farm "Fast" pulse: under two a second. */
+	static final long FLASH_MILLIS = 600;
+
+	private static final Logger log = LoggerFactory.getLogger(PanelPainter.class);
+
+	private static final Color CARD = new Color(17, 20, 26, 214);
+	private static final Color EDGE = new Color(255, 255, 255, 28);
+	private static final Color TEXT = new Color(244, 246, 248);
+	private static final Color SUB = new Color(168, 176, 186);
+	private static final Color FAINT = new Color(255, 255, 255, 38);
+	private static final Color AMBER = new Color(255, 176, 64);
+	private static final Color GREEN = new Color(82, 214, 138);
+	private static final Color BLUE = new Color(96, 170, 255);
+	private static final Color RED = new Color(255, 92, 92);
+	private static final Color ICE = new Color(176, 226, 250);
+
+	/** The warmth bar from empty to full. */
+	private static final Color[] WARMTH = {new Color(196, 24, 32), new Color(240, 62, 44), new Color(255, 132, 36),
+		new Color(255, 206, 64)};
+
+	/** The energy bar from empty to full. Its navy is light enough to stand out from the card. */
+	private static final Color[] ENERGY = {new Color(38, 62, 168), new Color(58, 116, 224),
+		new Color(104, 178, 246), ICE};
+
+	/** Where on its way from empty to full a bar's left end is, next to its right end. */
+	private static final double DEEPER = 0.6;
+
+	private static final Color MARK_GAP = new Color(17, 20, 26);
+	private static final Color BADGE = new Color(17, 20, 26, 235);
+
+	/** Text is measured at scale 1 whatever the card's scale, so a resize never changes what fits. */
+	private static final FontRenderContext MEASURE = new FontRenderContext(null, true, true);
+
+	/** The right edge of the card's content. */
+	private static final double RIGHT = 178;
+
+	/** Where the title and the points start, right of the ring. */
+	private static final double TEXT_LEFT = 53;
+
+	/** The width of the rewards box at scale 1. It is as high as the card. */
+	static final int REWARDS_W = 62;
+
+	/** The gap between the card and the rewards box at scale 1. */
+	static final int REWARDS_GAP = 5;
+
+	/** The height of a floating card without its tail. */
+	static final double FLOAT_H = 50;
+
+	/** The length of a floating card's tail. */
+	static final double FLOAT_TAIL = 9;
+
+	/** The most room a floating card gives its texts. */
+	private static final double FLOAT_ROOM = 92;
+
+	/** The width of the red potion shown when none is carried. */
+	private static final double NO_POTION_W = 20;
+
+	/** The seconds a full countdown bar stands for, the game's wait between rounds. */
+	private static final int COUNTDOWN_FULL = 60;
+
+	private final Map<PanelIcon, BufferedImage> icons;
+	private final Font regular = load("fonts/NotoSans-Regular.ttf", Font.PLAIN);
+	private final Font medium = load("fonts/NotoSans-Medium.ttf", Font.PLAIN);
+	private final Font bold = load("fonts/NotoSans-Bold.ttf", Font.BOLD);
+	private final Map<Font, Map<Float, Font>> sizes = new HashMap<>();
+
+	PanelPainter(Map<PanelIcon, BufferedImage> icons)
+	{
+		this.icons = icons;
+	}
+
+	/**
+	 * Draws the card with its top left corner at the origin.
+	 *
+	 * @param graphics the graphics to draw on; left as it was
+	 * @param m what to show
+	 * @param scale the size, where 1 is {@link #W} by {@link #H}
+	 * @param millis the time in milliseconds, for the flashing edge
+	 */
+	void paint(Graphics2D graphics, PanelModel m, double scale, long millis)
+	{
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.scale(scale, scale);
+		smooth(g);
+
+		card(g, m, millis);
+		if (m.isLobby())
+			lobby(g, m);
+		else
+			round(g, m);
+
+		g.setColor(EDGE);
+		g.fill(new Rectangle2D.Double(12, 50.5, 166, 1));
+		warmthRow(g, m, 61.5);
+		if (m.isLobby())
+			countdownRow(g, m, 75.5);
+		else
+			energyRow(g, m, 75.5);
+
+		g.dispose();
+	}
+
+	/**
+	 * Draws the box with the rewards owed, which stands next to the card between rounds.
+	 *
+	 * @param graphics the graphics to draw on; left as it was
+	 * @param owed the rewards owed
+	 * @param earned the rewards the last round paid; 0 to leave them out
+	 * @param x the box's left edge, next to the card's at 0
+	 * @param y the box's top edge, next to the card's at 0
+	 * @param scale the card's size
+	 */
+	void paintRewards(Graphics2D graphics, int owed, int earned, double x, double y, double scale)
+	{
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.translate(x, y);
+		g.scale(scale, scale);
+		smooth(g);
+		g.setColor(CARD);
+		g.fill(new RoundRectangle2D.Double(0, 0, REWARDS_W, H, 18, 18));
+		g.setStroke(new BasicStroke(1f));
+		g.setColor(EDGE);
+		g.draw(new RoundRectangle2D.Double(0.5, 0.5, REWARDS_W - 1, H - 1, 18, 18));
+
+		double room = REWARDS_W - 12;
+		String title = owed == 1 ? "Reward" : "Rewards";
+		Font titleFont = fit(title, regular, 10f, 8f, room);
+		text(g, title, (REWARDS_W - width(title, titleFont)) / 2, 17, titleFont, SUB);
+		icon(g, PanelIcon.REWARD, REWARDS_W / 2.0, 39, 0.95, 1f);
+		String number = Integer.toString(owed);
+		Font numberFont = fit(number, bold, 16f, 10f, room);
+		text(g, number, (REWARDS_W - width(number, numberFont)) / 2, 75, numberFont, owed > 0 ? AMBER : SUB);
+		if (earned > 0)
+			earned(g, "+" + earned);
+
+		g.dispose();
+	}
+
+	/**
+	 * Draws a small card with a tail, its tip at a point.
+	 *
+	 * @param graphics the graphics to draw on; left as it was
+	 * @param m what to show
+	 * @param tipX where the tail points, across
+	 * @param tipY where the tail points, down
+	 * @param scale the size
+	 */
+	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale)
+	{
+		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
+		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
+		String title = clip(m.getTitle(), titleFont, FLOAT_ROOM);
+		String number = clip(m.getNumber(), numberFont, FLOAT_ROOM);
+		double w = TEXT_LEFT + Math.max(width(title, titleFont), width(number, numberFont)) + 12;
+
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.translate(tipX, tipY);
+		g.scale(scale, scale);
+		g.translate(-w / 2, -FLOAT_H - FLOAT_TAIL);
+		smooth(g);
+
+		Area shape = new Area(new RoundRectangle2D.Double(0, 0, w, FLOAT_H, 18, 18));
+		Path2D tail = new Path2D.Double();
+		tail.moveTo(w / 2 - 7, FLOAT_H - 1);
+		tail.lineTo(w / 2, FLOAT_H + FLOAT_TAIL);
+		tail.lineTo(w / 2 + 7, FLOAT_H - 1);
+		tail.closePath();
+		shape.add(new Area(tail));
+		g.setColor(CARD);
+		g.fill(shape);
+		g.setStroke(new BasicStroke(1f));
+		g.setColor(edge(m.getTone()));
+		g.draw(shape);
+
+		if (m.isRing())
+			ring(g, m.getSolid(), m.getFaint(), m.isSecured());
+
+		icon(g, m.getIcon(), 25, 25, m.isRing() ? 0.68 : 0.95, 1f);
+		text(g, title, TEXT_LEFT, 20, titleFont, TEXT);
+		text(g, number, TEXT_LEFT, 38, numberFont, color(m.getTone()));
+		g.dispose();
+	}
+
+	/**
+	 * The strength of the flashing edge at a moment, 0 to 1 and back once every {@link #FLASH_MILLIS}.
+	 *
+	 * @param millis the time in milliseconds
+	 * @return the strength
+	 */
+	static double pulse(long millis)
+	{
+		double phase = (double) Math.floorMod(millis, FLASH_MILLIS) / FLASH_MILLIS;
+
+		return 0.5 - 0.5 * Math.cos(2 * Math.PI * phase);
+	}
+
+	/**
+	 * Loads a bundled font, or gives the system's sans-serif when it cannot be read.
+	 *
+	 * @param resource the font file, next to this class
+	 * @param fallbackStyle the style of the stand-in
+	 * @return the font, at any size once derived
+	 */
+	static Font load(String resource, int fallbackStyle)
+	{
+		try (InputStream in = PanelPainter.class.getResourceAsStream(resource))
+		{
+			if (in != null)
+				return Font.createFont(Font.TRUETYPE_FONT, in);
+
+			log.debug("Missing font {}", resource);
+		}
+		catch (IOException | FontFormatException e)
+		{
+			log.debug("Could not read font {}", resource, e);
+		}
+
+		return new Font(Font.SANS_SERIF, fallbackStyle, 12);
+	}
+
+	/**
+	 * How wide a text is at scale 1.
+	 *
+	 * @param text the text
+	 * @param font the font at its size
+	 * @return the width
+	 */
+	static double width(String text, Font font)
+	{
+		return font.getStringBounds(text, MEASURE)
+			.getWidth();
+	}
+
+	/**
+	 * Cuts a text off with an ellipsis where it is wider than the room for it.
+	 *
+	 * @param text the text
+	 * @param font the font it is drawn in
+	 * @param room the width it has
+	 * @return the text, or its start and an ellipsis; empty when not even that fits
+	 */
+	static String clip(String text, Font font, double room)
+	{
+		if (width(text, font) <= room)
+			return text;
+
+		for (int end = text.length() - 1; end > 0; end--)
+		{
+			String cut = text.substring(0, end)
+				.trim() + "\u2026";
+			if (width(cut, font) <= room)
+				return cut;
+		}
+
+		return "";
+	}
+
+	private static void smooth(Graphics2D g)
+	{
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+	}
+
+	private void card(Graphics2D g, PanelModel m, long millis)
+	{
+		g.setColor(CARD);
+		g.fill(new RoundRectangle2D.Double(0, 0, W, H, 18, 18));
+		g.setStroke(new BasicStroke(1f));
+		g.setColor(edge(m.getTone()));
+		g.draw(new RoundRectangle2D.Double(0.5, 0.5, W - 1, H - 1, 18, 18));
+		if (!m.isFlashing())
+			return;
+
+		g.setStroke(new BasicStroke(2f));
+		g.setColor(alpha(AMBER, (int) Math.round(255 * pulse(millis))));
+		g.draw(new RoundRectangle2D.Double(1, 1, W - 2, H - 2, 17, 17));
+	}
+
+	private void round(Graphics2D g, PanelModel m)
+	{
+		ring(g, m.getSolid(), m.getFaint(), m.isSecured());
+		icon(g, m.getIcon(), 25, 25, 0.68, 1f);
+
+		double room = RIGHT - TEXT_LEFT;
+		Font numberFont = fit(m.getNumber(), bold, 12f, 9f, 70);
+		String number = clip(m.getNumber(), numberFont, 70);
+		double numberRoom = number.isEmpty() ? 0 : width(number, numberFont) + 6;
+
+		String line = m.getResult()
+			.isEmpty() ? m.getLine() : m.getResult();
+		double top = m.isNoPotion() ? room - NO_POTION_W - 4 : room;
+		Font titleFont = fit(m.getTitle(), medium, 13f, 10f, top);
+		boolean numberUp = width(line, size(regular, 9.5f)) > room - numberRoom
+			&& width(m.getTitle(), titleFont) <= top - numberRoom;
+
+		double titleRoom = numberUp ? top - numberRoom : top;
+		text(g, clip(m.getTitle(), titleFont, titleRoom), TEXT_LEFT, 22, titleFont, TEXT);
+
+		double lineRoom = numberUp ? room : room - numberRoom;
+		Font lineFont = fit(line, regular, 11f, 8.5f, lineRoom);
+		Color lineColor = m.isSecured() ? GREEN : SUB;
+		text(g, clip(line, lineFont, lineRoom), TEXT_LEFT, 38, lineFont, lineColor);
+		textRight(g, number, numberUp ? TEXT_LEFT + top : RIGHT, numberUp ? 22 : 38, numberFont, color(m.getTone()));
+		if (m.isNoPotion())
+			noPotion(g);
+	}
+
+	/** The potion that is missing, framed like a missing item between rounds but red. */
+	private void noPotion(Graphics2D g)
+	{
+		Shape frame = new RoundRectangle2D.Double(RIGHT - NO_POTION_W, 7, NO_POTION_W, 19, 7, 7);
+		g.setColor(alpha(color(Tone.DANGER), 60));
+		g.fill(frame);
+		g.setColor(color(Tone.DANGER));
+		g.setStroke(new BasicStroke(1.2f));
+		g.draw(frame);
+		icon(g, PanelIcon.POTION, RIGHT - NO_POTION_W / 2, 16.5, 0.5, 1f);
+	}
+
+	private void ring(Graphics2D g, double solid, double faint, boolean secured)
+	{
+		g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(FAINT);
+		g.draw(new Ellipse2D.Double(7, 7, 36, 36));
+		Color color = secured ? GREEN : AMBER;
+		arc(g, faint, alpha(color, 120));
+		arc(g, solid, color);
+	}
+
+	private void arc(Graphics2D g, double share, Color color)
+	{
+		if (share <= 0)
+			return;
+
+		g.setColor(color);
+		g.draw(new Arc2D.Double(7, 7, 36, 36, 90, -360 * Math.min(1, share), Arc2D.OPEN));
+	}
+
+	private void lobby(Graphics2D g, PanelModel m)
+	{
+		if (m.getResult()
+			.isEmpty())
+		{
+			String warm = "warm " + (m.getWarmItems() < 0 ? PanelModels.UNKNOWN
+				: Integer.toString(Math.min(4, m.getWarmItems()))) + "/4";
+			header(g, m.getTitle(), warm, SUB);
+		}
+		else
+		{
+			int comma = m.getResult()
+				.indexOf(", ");
+			String points = comma < 0 ? m.getResult() : m.getResult()
+				.substring(0, comma);
+			String extra = comma < 0 ? "" : m.getResult()
+				.substring(comma + 2);
+			header(g, points, extra, GREEN);
+		}
+
+		int count = m.isShowHammer() ? 5 : 4;
+		double cx = W / 2.0 - 36 * (count - 1) / 2.0;
+		tool(g, PanelIcon.AXE, m.isAxe(), cx);
+		cx += 36;
+		tool(g, PanelIcon.KNIFE, m.isKnife(), cx);
+		cx += 36;
+		tool(g, PanelIcon.TINDERBOX, m.isTinderbox(), cx);
+		cx += 36;
+		if (m.isShowHammer())
+		{
+			tool(g, PanelIcon.HAMMER, m.isHammer(), cx);
+			cx += 36;
+		}
+
+		potion(g, m, cx);
+	}
+
+	private void header(Graphics2D g, String left, String right, Color rightColor)
+	{
+		Font rightFont = fit(right, regular, 11f, 9f, 90);
+		String shown = clip(right, rightFont, 90);
+		double room = RIGHT - 12 - (shown.isEmpty() ? 0 : width(shown, rightFont) + 6);
+		Font leftFont = fit(left, medium, 12f, 9.5f, room);
+		text(g, clip(left, leftFont, room), 12, 16, leftFont, TEXT);
+		textRight(g, shown, RIGHT, 16, rightFont, rightColor);
+	}
+
+	/** What the last round paid, on the lower right of the rewards box's crate. */
+	private void earned(Graphics2D g, String text)
+	{
+		Font font = size(bold, 12f);
+		double width = width(text, font) + 8;
+		double right = REWARDS_W - 5;
+		g.setColor(BADGE);
+		g.fill(new RoundRectangle2D.Double(right - width, 44, width, 15, 8, 8));
+		textRight(g, text, right - 4, 56, font, GREEN);
+	}
+
+	private void tool(Graphics2D g, PanelIcon icon, boolean has, double cx)
+	{
+		double cy = 35;
+		if (!has)
+		{
+			g.setColor(alpha(AMBER, 50));
+			g.fill(new RoundRectangle2D.Double(cx - 14, cy - 12, 28, 24, 8, 8));
+			g.setColor(AMBER);
+			g.setStroke(new BasicStroke(1.2f));
+			g.draw(new RoundRectangle2D.Double(cx - 14, cy - 12, 28, 24, 8, 8));
+		}
+
+		icon(g, icon, cx, cy, 0.62, has ? 0.55f : 1f);
+	}
+
+	private void potion(Graphics2D g, PanelModel m, double cx)
+	{
+		boolean has = m.getDoses() >= m.getDosesWanted();
+		tool(g, PanelIcon.POTION, has, cx);
+		if (m.getDosesWanted() <= 0)
+			return;
+
+		String doses = m.getDoses() + "/" + m.getDosesWanted();
+		Font font = size(bold, 9.5f);
+		double width = Math.max(20, width(doses, font) + 4);
+		double right = cx + 19;
+		g.setColor(BADGE);
+		g.fill(new RoundRectangle2D.Double(right - width, 37, width, 11, 6, 6));
+		textRight(g, doses, right - 2, 46, font, has ? SUB : AMBER);
+	}
+
+	private void warmthRow(Graphics2D g, PanelModel m, double y)
+	{
+		int warmth = m.getWarmth();
+		double share = warmth / 100.0;
+		flame(g, 15, y, warmth < 0 ? SUB : blend(WARMTH, share));
+		bar(g, y, share, WARMTH);
+		mark(g, y, m.getWarmthMark() / 100.0);
+		value(g, y, percent(warmth), m.isWarmthLow() ? RED : TEXT);
+	}
+
+	private void energyRow(Graphics2D g, PanelModel m, double y)
+	{
+		flake(g, 15, y, ICE);
+		bar(g, y, m.getEnergy() / 100.0, ENERGY);
+		value(g, y, percent(m.getEnergy()), TEXT);
+	}
+
+	private void countdownRow(Graphics2D g, PanelModel m, double y)
+	{
+		int seconds = m.getCountdown();
+		clock(g, 15, y);
+		bar(g, y, Math.min(1, (double) seconds / COUNTDOWN_FULL), SUB, SUB);
+		String text = seconds < 0 ? PanelModels.UNKNOWN
+			: seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+		value(g, y, text, TEXT);
+	}
+
+	private static String percent(int value)
+	{
+		return value < 0 ? PanelModels.UNKNOWN : value + "%";
+	}
+
+	/**
+	 * The colour at a place on the way through some colours.
+	 *
+	 * @param colors the colours, evenly spread from 0 to 1
+	 * @param share  the place, held to 0 to 1
+	 * @return the mix of the two nearest colours
+	 */
+	static Color blend(Color[] colors, double share)
+	{
+		double at = Math.max(0, Math.min(1, share)) * (colors.length - 1);
+		int low = Math.min(colors.length - 2, (int) at);
+		double part = at - low;
+		Color from = colors[low];
+		Color to = colors[low + 1];
+		return new Color((int) Math.round(from.getRed() + (to.getRed() - from.getRed()) * part),
+			(int) Math.round(from.getGreen() + (to.getGreen() - from.getGreen()) * part),
+			(int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * part));
+	}
+
+	/** A bar whose colours follow how full it is, a little deeper towards its left end. */
+	private void bar(Graphics2D g, double y, double share, Color[] colors)
+	{
+		bar(g, y, share, blend(colors, share * DEEPER), blend(colors, share));
+	}
+
+	/** A bar's track and, unless the share is below 0, its fill, which never shrinks past a dot. */
+	private void bar(Graphics2D g, double y, double share, Color left, Color right)
+	{
+		double x = 26;
+		double width = 120;
+		g.setColor(FAINT);
+		g.fill(new RoundRectangle2D.Double(x, y - 2, width, 4, 4, 4));
+		if (share < 0)
+			return;
+
+		double filled = Math.max(4, width * Math.min(1, share));
+		g.setPaint(new GradientPaint((float) x, 0, left, (float) (x + filled), 0, right));
+		g.fill(new RoundRectangle2D.Double(x, y - 2, filled, 4, 4, 4));
+	}
+
+	private void mark(Graphics2D g, double y, double share)
+	{
+		if (share <= 0)
+			return;
+
+		double x = 26 + 120 * share;
+		g.setColor(MARK_GAP);
+		g.fill(new Rectangle2D.Double(x - 1.2, y - 3, 2.4, 6));
+		g.setColor(TEXT);
+		g.fill(new Rectangle2D.Double(x - 0.6, y - 3.5, 1.2, 7));
+	}
+
+	private void value(Graphics2D g, double y, String text, Color color)
+	{
+		textRight(g, text, RIGHT, y + 3.8, size(medium, 10.5f), color);
+	}
+
+	private void icon(Graphics2D g, PanelIcon icon, double cx, double cy, double scale, float alpha)
+	{
+		BufferedImage image = icons.get(icon);
+		if (image == null)
+			return;
+
+		Composite before = g.getComposite();
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+		double x = cx - image.getWidth() / 2.0 * scale;
+		double y = cy - image.getHeight() / 2.0 * scale;
+		g.drawImage(image, new AffineTransform(scale, 0, 0, scale, x, y), null);
+		g.setComposite(before);
+	}
+
+	private static void flame(Graphics2D g, double x, double y, Color color)
+	{
+		Path2D p = new Path2D.Double();
+		p.moveTo(x, y - 5.5);
+		p.curveTo(x + 1, y - 2.5, x + 4.2, y - 1.5, x + 4, y + 1.8);
+		p.curveTo(x + 3.8, y + 4.6, x + 1.8, y + 5.5, x, y + 5.5);
+		p.curveTo(x - 1.8, y + 5.5, x - 3.8, y + 4.6, x - 4, y + 1.8);
+		p.curveTo(x - 4, y + 0.2, x - 3, y - 0.8, x - 2.4, y - 1.8);
+		p.curveTo(x - 1.8, y - 0.8, x - 1.2, y - 0.6, x - 0.8, y - 0.8);
+		p.curveTo(x - 1.2, y - 2.6, x - 0.8, y - 4.2, x, y - 5.5);
+		g.setColor(color);
+		g.fill(p);
+	}
+
+	private static void flake(Graphics2D g, double x, double y, Color color)
+	{
+		g.setColor(color);
+		g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		for (int arm = 0; arm < 3; arm++)
+		{
+			double angle = Math.PI / 3 * arm + Math.PI / 2;
+			double dx = Math.cos(angle) * 5;
+			double dy = Math.sin(angle) * 5;
+			g.draw(new Line2D.Double(x - dx, y - dy, x + dx, y + dy));
+			for (int end = -1; end <= 1; end += 2)
+				for (int side = -1; side <= 1; side += 2)
+				{
+					double bx = x + end * dx * 0.55;
+					double by = y + end * dy * 0.55;
+					double twig = angle + (end < 0 ? Math.PI : 0) + side * 0.8;
+					g.draw(new Line2D.Double(bx, by, bx + Math.cos(twig) * 2, by + Math.sin(twig) * 2));
+				}
+		}
+	}
+
+	private static void clock(Graphics2D g, double x, double y)
+	{
+		g.setColor(SUB);
+		g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.draw(new Ellipse2D.Double(x - 4.6, y - 4.6, 9.2, 9.2));
+		g.draw(new Line2D.Double(x, y, x, y - 2.8));
+		g.draw(new Line2D.Double(x, y, x + 2.2, y));
+	}
+
+	private Font size(Font base, float size)
+	{
+		return sizes.computeIfAbsent(base, key -> new HashMap<>())
+			.computeIfAbsent(size, base::deriveFont);
+	}
+
+	/** The base font at the largest size, in half steps down to the smallest, at which the text fits. */
+	private Font fit(String text, Font base, float largest, float smallest, double room)
+	{
+		float size = largest;
+		while (size > smallest && width(text, size(base, size)) > room)
+			size -= 0.5f;
+
+		return size(base, size);
+	}
+
+	private static void text(Graphics2D g, String text, double x, double y, Font font, Color color)
+	{
+		if (text.isEmpty())
+			return;
+
+		g.setFont(font);
+		g.setColor(color);
+		g.drawString(text, (float) x, (float) y);
+	}
+
+	private static void textRight(Graphics2D g, String text, double right, double y, Font font, Color color)
+	{
+		text(g, text, right - width(text, font), y, font, color);
+	}
+
+	private static Color alpha(Color color, int alpha)
+	{
+		return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
+	}
+
+	private static Color color(Tone tone)
+	{
+		switch (tone)
+		{
+			case ACTION:
+				return AMBER;
+			case SECURED:
+				return GREEN;
+			case HEAL:
+				return BLUE;
+			case DANGER:
+				return RED;
+			default:
+				return TEXT;
+		}
+	}
+
+	private static Color edge(Tone tone)
+	{
+		if (tone == Tone.DANGER)
+			return alpha(RED, 170);
+
+		return tone == Tone.HEAL ? alpha(BLUE, 170) : EDGE;
+	}
+}

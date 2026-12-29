@@ -22,7 +22,7 @@ ATTACK = 0.006
 RELEASE = 0.030
 OUTPUT = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    'src', 'main', 'resources', 'com', 'oveduumnakal', 'wintertodtmass')
+    'src', 'main', 'resources', 'com', 'oveduumnakal', 'easywintertodt')
 
 # (start seconds, length seconds, frequency in Hz, decay per second, partials as (multiple, level))
 SOFT = ((1, 1.0), (2, 0.22), (3, 0.06))

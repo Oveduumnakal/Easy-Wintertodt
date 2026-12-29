@@ -1,0 +1,943 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.easywintertodt;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+/** What the advisor shows for one tick after another. */
+public class StepAdvisorTest
+{
+	private final StepAdvisor advisor = new StepAdvisor();
+	private AdvisorSettings settings = Snapshots.settings();
+	private int tick = 100;
+
+	/** Light, chop, fletch exactly what is needed, feed, then burn. */
+	@Test
+	public void fullRoundInOrder()
+	{
+		RoundSnapshot start = Snapshots.active()
+				.toBuilder()
+				.points(0)
+				.myBrazier(BrazierState.UNLIT)
+				.build();
+		check(start, Step.LIGHT, "Light brazier", "+25", Target.MY_BRAZIER);
+		check(Snapshots.active(), Step.CHOP, "Chop", "25 left", Target.ROOTS);
+		check(Snapshots.holding(25, 24, 0), Step.CHOP, "Chop", "1 left", Target.ROOTS);
+		check(Snapshots.holding(25, 25, 0), Step.FLETCH, "Fletch", "15 left", Target.BAG_FLETCH);
+		check(Snapshots.holding(25, 11, 14), Step.FLETCH, "Fletch", "1 left", Target.BAG_FLETCH);
+		check(Snapshots.holding(25, 10, 15), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		check(Snapshots.holding(275, 10, 5), Step.FEED, "Feed", "15 left", Target.MY_BRAZIER);
+		check(Snapshots.holding(400, 10, 0), Step.FEED, "Feed", "10 left", Target.MY_BRAZIER);
+		check(Snapshots.holding(500, 0, 0), Step.BURN, "Chop and burn", "25 left", Target.ROOTS);
+	}
+
+	/** When someone else lights the brazier the count goes from 15 to 17 by itself. */
+	@Test
+	public void someoneElseLightsFirst()
+	{
+		RoundSnapshot start = Snapshots.active()
+				.toBuilder()
+				.points(0)
+				.build();
+		check(start, Step.CHOP, "Chop", "25 left", Target.ROOTS);
+		check(Snapshots.holding(0, 25, 0), Step.FLETCH, "Fletch", "17 left", Target.BAG_FLETCH);
+	}
+
+	/** Feeding makes the bag less than full without turning the card back to chopping. */
+	@Test
+	public void feedingDoesNotFlipBack()
+	{
+		advise(Snapshots.holding(25, 25, 0));
+		assertEquals(Step.FEED, advise(Snapshots.holding(25, 10, 15)).getStep());
+		for (int fed = 1; fed < 25; fed++)
+		{
+			int kindling = Math.max(0, 15 - fed);
+			int roots = 10 - Math.max(0, fed - 15);
+			int points = 25 + 25 * Math.min(15, fed) + 10 * Math.max(0, fed - 15);
+			Advice advice = advise(Snapshots.holding(points, roots, kindling));
+			assertEquals("after " + fed, Step.FEED, advice.getStep());
+			assertTrue(advice.isProcessing());
+		}
+
+		Advice done = advise(Snapshots.holding(500, 0, 0));
+		assertEquals(Step.BURN, done.getStep());
+		assertEquals(Tone.SECURED, done.getTone());
+		assertFalse(done.isProcessing());
+	}
+
+	/** After the goal a full bag is fed without ever asking for the knife. */
+	@Test
+	public void burningAfterTheGoal()
+	{
+		check(Snapshots.holding(510, 25, 0), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		check(Snapshots.holding(600, 16, 0), Step.FEED, "Feed", "16 left", Target.MY_BRAZIER);
+	}
+
+	/** The number after the goal is the roots that still fit, once the round's speed is measured. */
+	@Test
+	public void rootsThatStillFit()
+	{
+		RoundSnapshot late = Snapshots.holding(520, 0, 0)
+				.toBuilder()
+				.secondsLeft(40)
+				.build();
+		assertEquals("9 left", advise(late).getNumber());
+		assertEquals("25 left", advise(late.toBuilder()
+				.forecastMeasured(false)
+				.build()).getNumber());
+	}
+
+	/** A 15-slot bag fletches everything on the first load and nothing on the second. */
+	@Test
+	public void smallBag()
+	{
+		RoundSnapshot full = Snapshots.active()
+				.toBuilder()
+				.roots(15)
+				.freeSlots(0)
+				.build();
+		check(full, Step.FLETCH, "Fletch", "15 left", Target.BAG_FLETCH);
+		advise(Snapshots.holding(400, 0, 0));
+		check(full.toBuilder()
+				.points(400)
+				.build(), Step.FEED, "Feed", "15 left", Target.MY_BRAZIER);
+	}
+
+	/** A bag full of other things asks for space, and with a few roots among them processes those. */
+	@Test
+	public void junkFilledBag()
+	{
+		RoundSnapshot junk = Snapshots.active()
+				.toBuilder()
+				.freeSlots(0)
+				.build();
+		check(junk, Step.MAKE_SPACE, "Make space", "");
+
+		RoundSnapshot fewRoots = junk.toBuilder()
+				.roots(3)
+				.build();
+		check(fewRoots, Step.FLETCH, "Fletch", "3 left", Target.BAG_FLETCH);
+		check(fewRoots.toBuilder()
+				.roots(0)
+				.kindling(3)
+				.build(), Step.FEED, "Feed", "3 left", Target.MY_BRAZIER);
+	}
+
+	/** Without a knife the round is played with plain roots; a knife found later brings the fletching back. */
+	@Test
+	public void withoutAKnifeRootsAreFedPlain()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 24, 0)
+				.toBuilder()
+				.knife(false)
+				.build();
+		check(s, Step.CHOP, "Chop", "1 left", Target.ROOTS);
+		RoundSnapshot full = s.toBuilder()
+				.roots(25)
+				.freeSlots(0)
+				.build();
+		check(full, Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		check(full.toBuilder()
+				.knife(true)
+				.build(), Step.FLETCH, "Fletch", "15 left", Target.BAG_FLETCH);
+	}
+
+	/** "XP only" comes sooner with plain roots only, and goes again when a knife makes the goal possible. */
+	@Test
+	public void xpOnlyCountsTheMissingKnife()
+	{
+		RoundSnapshot s = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.doses(0)
+				.secondsLeft(120)
+				.build();
+		assertFalse(advise(s).isXpOnly());
+		assertTrue(advise(s.toBuilder()
+				.knife(false)
+				.build()).isXpOnly());
+		assertFalse(advise(s).isXpOnly());
+	}
+
+	/** With no brazier lit and the tool missing, waiting gets nowhere, so the tool is fetched. */
+	@Test
+	public void fetchesTheToolWhenNoBrazierIsLit()
+	{
+		RoundSnapshot out = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.otherBrazierLit(false)
+				.tinderbox(false)
+				.build();
+		check(out, Step.GET, "Get a tinderbox", "", Target.CRATE_TINDERBOX);
+		assertEquals("Drop 1 item", advise(out).getHint());
+		assertEquals(Step.WAIT_BRAZIER, advise(out.toBuilder()
+				.myPyromancerDown(true)
+				.doses(0)
+				.build()).getStep());
+
+		RoundSnapshot broken = out.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.tinderbox(true)
+				.hammer(false)
+				.kindling(20)
+				.freeSlots(5)
+				.build();
+		check(broken, Step.GET, "Get a hammer", "", Target.CRATE_HAMMER);
+		assertEquals("", advise(broken).getHint());
+
+		advisor.reset();
+		RoundSnapshot otherLit = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.tinderbox(false)
+				.build();
+		assertEquals(Step.WAIT_BRAZIER, advise(otherLit).getStep());
+		tick += 20;
+		assertEquals(Step.MOVE_BRAZIER, advise(otherLit).getStep());
+	}
+
+	/** Cold in the safe area with a full bag stays a danger and says what to drop. */
+	@Test
+	public void coldWithAFullBag()
+	{
+		RoundSnapshot cold = Snapshots.holding(100, 25, 0)
+				.toBuilder()
+				.warmth(20)
+				.doses(0)
+				.inSafeArea(true)
+				.build();
+		Advice advice = advise(cold);
+		assertEquals(Step.MAKE_SPACE, advice.getStep());
+		assertEquals(Tone.DANGER, advice.getTone());
+		assertEquals("20%", advice.getNumber());
+		assertEquals("Drop 2 roots", advice.getHint());
+		assertEquals("Drop 1 root", advise(cold.toBuilder()
+				.herbs(1)
+				.build()).getHint());
+	}
+
+	/** Cold between rounds asks to warm up first, as long as there is something to warm up with. */
+	@Test
+	public void coldBetweenRounds()
+	{
+		RoundSnapshot cold = Snapshots.active()
+				.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.warmth(20)
+				.build();
+		check(cold, Step.DRINK, "Drink potion", "20%", Target.BAG_POTION);
+		assertEquals(Step.DRINK, advise(cold.toBuilder()
+				.doses(0)
+				.food(1)
+				.build()).getStep());
+		assertEquals(Step.PREP, advise(cold.toBuilder()
+				.doses(0)
+				.build()).getStep());
+		assertEquals(Step.READY, advise(cold.toBuilder()
+				.warmth(90)
+				.build()).getStep());
+	}
+
+	/** Before the first points every missing crate is outlined; afterwards only the one in the way. */
+	@Test
+	public void cratesBeforeAndAfterTheFirstPoints()
+	{
+		RoundSnapshot bare = Snapshots.active()
+				.toBuilder()
+				.points(0)
+				.myBrazier(BrazierState.UNLIT)
+				.tinderbox(false)
+				.axe(false)
+				.knife(false)
+				.build();
+		check(bare, Step.GET, "Get a tinderbox", "", Target.CRATE_TINDERBOX, Target.CRATE_AXE, Target.CRATE_KNIFE);
+		check(bare.toBuilder()
+				.points(25)
+				.myBrazier(BrazierState.LIT)
+				.build(), Step.GET, "Get an axe", "", Target.CRATE_AXE);
+	}
+
+	/** A brazier that is out with its pyromancer down: wait five seconds, then point to a lit one. */
+	@Test
+	public void brazierOutPyromancerDownNoDose()
+	{
+		RoundSnapshot stuck = Snapshots.holding(200, 0, 10)
+				.toBuilder()
+				.freeSlots(0)
+				.myBrazier(BrazierState.UNLIT)
+				.myPyromancerDown(true)
+				.doses(0)
+				.build();
+		for (int i = 0; i < 9; i++)
+			assertEquals(Step.WAIT_BRAZIER, advise(stuck).getStep());
+
+		check(stuck, Step.MOVE_BRAZIER, "Use lit brazier", "10 left", Target.LIT_BRAZIER);
+		check(stuck.toBuilder()
+				.otherBrazierLit(false)
+				.build(), Step.WAIT_BRAZIER, "Wait for brazier", "10 left", Target.MY_BRAZIER);
+		check(stuck.toBuilder()
+				.myBrazier(BrazierState.LIT)
+				.myPyromancerDown(false)
+				.build(), Step.FEED, "Feed", "10 left", Target.MY_BRAZIER);
+		assertEquals(Step.WAIT_BRAZIER, advise(stuck).getStep());
+	}
+
+	/** With a dose the pyromancer is healed, then the brazier relit. */
+	@Test
+	public void brazierOutPyromancerDownWithDose()
+	{
+		RoundSnapshot stuck = Snapshots.holding(200, 0, 10)
+				.toBuilder()
+				.freeSlots(0)
+				.myBrazier(BrazierState.UNLIT)
+				.myPyromancerDown(true)
+				.doses(1)
+				.build();
+		check(stuck, Step.HEAL, "Heal pyromancer", "+75", Target.PYROMANCER);
+		check(stuck.toBuilder()
+				.myPyromancerDown(false)
+				.doses(0)
+				.build(), Step.RELIGHT, "Relight brazier", "+25", Target.MY_BRAZIER);
+	}
+
+	/** A round ending with a stuck brazier moves on at once. */
+	@Test
+	public void stuckCornerMovesAtOnceWhenTimeIsShort()
+	{
+		RoundSnapshot stuck = Snapshots.holding(400, 0, 5)
+				.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.hammer(false)
+				.secondsLeft(10)
+				.build();
+		check(stuck, Step.MOVE_BRAZIER, "Use lit brazier", "5 left", Target.LIT_BRAZIER);
+	}
+
+	/** While processing a broken brazier is repaired first and an unlit one relit. */
+	@Test
+	public void repairAndRelightWhileProcessing()
+	{
+		RoundSnapshot broken = Snapshots.holding(25, 25, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.build();
+		check(broken, Step.REPAIR, "Fix brazier", "+25", Target.MY_BRAZIER);
+		check(broken.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.build(), Step.RELIGHT, "Relight brazier", "+25", Target.MY_BRAZIER);
+	}
+
+	/** While gathering the same trouble is only a quiet outline. */
+	@Test
+	public void brazierCuesWhileGathering()
+	{
+		Advice broken = advise(Snapshots.holding(25, 5, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.build());
+		assertEquals(Step.CHOP, broken.getStep());
+		assertEquals(EnumSet.of(Target.MY_BRAZIER), broken.getOutlines());
+		assertEquals(EnumSet.of(Target.ROOTS), broken.getTargets());
+
+		Advice noHammer = advise(Snapshots.holding(25, 5, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.hammer(false)
+				.build());
+		assertTrue(noHammer.getOutlines().isEmpty());
+
+		Advice down = advise(Snapshots.holding(25, 5, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.myPyromancerDown(true)
+				.doses(0)
+				.build());
+		assertFalse(down.getOutlines().contains(Target.MY_BRAZIER));
+	}
+
+	/** With the brazier cues off nothing suggests fixing; a lit brazier is offered instead. */
+	@Test
+	public void brazierCuesOff()
+	{
+		settings = settings.toBuilder()
+				.brazierCues(false)
+				.build();
+		RoundSnapshot broken = Snapshots.holding(25, 0, 25)
+				.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.build();
+		assertEquals(Step.WAIT_BRAZIER, advise(broken).getStep());
+		tick += 20;
+		assertEquals(Step.MOVE_BRAZIER, advise(broken).getStep());
+	}
+
+	/** The heal cue shows at any score while gathering or processing, with even one dose. */
+	@Test
+	public void healAtAnyScore()
+	{
+		for (int points : new int[] {0, 499, 500, 900})
+		{
+			advisor.reset();
+			RoundSnapshot down = Snapshots.holding(points, 3, 0)
+					.toBuilder()
+					.myPyromancerDown(true)
+					.doses(1)
+					.build();
+			check(down, Step.HEAL, "Heal pyromancer", "+75", Target.PYROMANCER);
+			assertEquals(Tone.HEAL, advise(down).getTone());
+			assertFalse(advise(down.toBuilder()
+					.myPyromancerDown(false)
+					.build()).getStep() == Step.HEAL);
+		}
+	}
+
+	/** No heal cue for another corner, without a dose, or when the setting is off. */
+	@Test
+	public void noHealCue()
+	{
+		RoundSnapshot down = Snapshots.holding(200, 3, 0)
+				.toBuilder()
+				.myPyromancerDown(true)
+				.build();
+		assertEquals(Step.CHOP, advise(down.toBuilder()
+				.inCorner(false)
+				.build()).getStep());
+		assertEquals(Step.CHOP, advise(down.toBuilder()
+				.doses(0)
+				.build()).getStep());
+		settings = settings.toBuilder()
+				.healCue(false)
+				.build();
+		assertEquals(Step.CHOP, advise(down).getStep());
+	}
+
+	/** Low warmth comes before everything, and ends only five percent above the level. */
+	@Test
+	public void lowWarmthHysteresis()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 25, 0);
+		assertEquals(Step.FLETCH, advise(warm(s, 45)).getStep());
+		check(warm(s, 44), Step.DRINK, "Drink potion", "44%", Target.BAG_POTION);
+		assertEquals(Tone.DANGER, advise(warm(s, 49)).getTone());
+		assertEquals(Step.DRINK, advise(warm(s, 49)).getStep());
+		assertEquals(Step.FLETCH, advise(warm(s, 50)).getStep());
+		assertEquals(Step.FLETCH, advise(warm(s, 46)).getStep());
+		assertEquals(45, advise(warm(s, 46)).getLowWarmthLevel());
+	}
+
+	/** Unreadable warmth neither starts nor ends the warning. */
+	@Test
+	public void unknownWarmth()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 5, 0);
+		assertEquals(Step.CHOP, advise(warm(s, -1)).getStep());
+		advise(warm(s, 20));
+		Advice held = advise(warm(s, -1));
+		assertEquals(Step.DRINK, held.getStep());
+		assertEquals("", held.getNumber());
+	}
+
+	/** Drinking the last dose while fletching goes back to fletching, then to the doors when cold again. */
+	@Test
+	public void lastDoseWhileFletching()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 25, 0);
+		advise(s);
+		assertEquals(Step.DRINK, advise(warm(s, 30).toBuilder()
+				.doses(1)
+				.build()).getStep());
+		Advice after = advise(warm(s, 60).toBuilder()
+				.doses(0)
+				.build());
+		assertEquals(Step.FLETCH, after.getStep());
+		assertEquals("15 left", after.getNumber());
+		check(warm(s, 30).toBuilder()
+				.doses(0)
+				.build(), Step.GO_SAFE, "Go to safe area", "30%", Target.DOORS, Target.CRATE_POTION);
+	}
+
+	/** In the safe area with no doses the potion steps are walked through. */
+	@Test
+	public void makingAPotionInTheSafeArea()
+	{
+		RoundSnapshot safe = warm(Snapshots.holding(200, 5, 0), 30)
+				.toBuilder()
+				.doses(0)
+				.inSafeArea(true)
+				.inCorner(false)
+				.build();
+		check(safe, Step.GET, "Get a potion", "30%", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(safe.toBuilder()
+				.unfinishedPotions(1)
+				.build(), Step.GET, "Get a potion", "30%", Target.HERB_ROOTS);
+		check(safe.toBuilder()
+				.unfinishedPotions(1)
+				.herbs(1)
+				.build(), Step.GET, "Get a potion", "30%", Target.BAG_MIX);
+	}
+
+	/** Roots cannot be fletched in the safe area. */
+	@Test
+	public void leaveTheSafeAreaToFletch()
+	{
+		RoundSnapshot safe = Snapshots.holding(25, 25, 0)
+				.toBuilder()
+				.inSafeArea(true)
+				.build();
+		check(safe, Step.GO_BRAZIER, "Go to brazier", "15 left", Target.MY_BRAZIER);
+	}
+
+	/** Joining at 30 percent energy: XP only, once the best case is short, and never switched back. */
+	@Test
+	public void joiningLate()
+	{
+		RoundSnapshot late = Snapshots.holding(0, 0, 0)
+				.toBuilder()
+				.energy(30)
+				.secondsLeft(63)
+				.forecastMeasured(false)
+				.build();
+		assertFalse(advise(late).isXpOnly());
+
+		Advice measured = advise(late.toBuilder()
+				.forecastMeasured(true)
+				.build());
+		assertTrue(measured.isXpOnly());
+		assertEquals("XP only", measured.getTitle());
+		assertEquals(Step.CHOP, measured.getStep());
+
+		Advice later = advise(late.toBuilder()
+				.secondsLeft(200)
+				.build());
+		assertTrue(later.isXpOnly());
+
+		Advice full = advise(Snapshots.holding(25, 25, 0));
+		assertEquals(Step.FEED, full.getStep());
+		assertTrue(full.isXpOnly());
+	}
+
+	/** Without a dose there is no heal to count on, so a late joiner is told at once. */
+	@Test
+	public void joiningLateWithoutADose()
+	{
+		RoundSnapshot late = Snapshots.holding(0, 0, 0)
+				.toBuilder()
+				.doses(0)
+				.energy(30)
+				.secondsLeft(63)
+				.forecastMeasured(false)
+				.build();
+		assertTrue(advise(late).isXpOnly());
+	}
+
+	/** An unknown time or score never gives up on the goal. */
+	@Test
+	public void unknownsNeverGiveUp()
+	{
+		RoundSnapshot s = Snapshots.holding(0, 0, 0)
+				.toBuilder()
+				.doses(0)
+				.secondsLeft(-1)
+				.build();
+		assertFalse(advise(s).isXpOnly());
+		advisor.reset();
+		assertFalse(advise(s.toBuilder()
+				.points(-1)
+				.secondsLeft(5)
+				.build()).isXpOnly());
+	}
+
+	/** Unreadable points keep the last count; they never act as zero. */
+	@Test
+	public void unknownPoints()
+	{
+		advise(Snapshots.holding(400, 0, 0));
+		check(Snapshots.holding(400, 25, 0)
+				.toBuilder()
+				.points(-1)
+				.build(), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+
+		advisor.reset();
+		check(Snapshots.holding(-1, 0, 0), Step.CHOP, "Chop", "25 left", Target.ROOTS);
+		check(Snapshots.holding(-1, 25, 0), Step.FEED, "Feed", "25 left", Target.MY_BRAZIER);
+		assertEquals("", advise(Snapshots.holding(-1, 25, 0)).getHint());
+	}
+
+	/** Unreadable energy repeats the last answer, or shows nothing when there is none. */
+	@Test
+	public void unknownPhase()
+	{
+		RoundSnapshot blind = Snapshots.holding(25, 25, 0)
+				.toBuilder()
+				.phase(RoundPhase.UNKNOWN)
+				.energy(-1)
+				.build();
+		assertEquals(Step.OUTSIDE, advise(blind).getStep());
+		Advice before = advise(Snapshots.holding(25, 10, 0));
+		assertEquals(before, advise(blind));
+		assertEquals(before, advise(blind.toBuilder()
+				.phase(null)
+				.build()));
+		assertEquals(Step.OUTSIDE, advise(blind.toBuilder()
+				.phase(RoundPhase.OUTSIDE)
+				.build()).getStep());
+		assertEquals(Step.OUTSIDE, advise(blind).getStep());
+	}
+
+	/** Between rounds everything missing is shown at once, whatever last round's points say. */
+	@Test
+	public void lobby()
+	{
+		RoundSnapshot waiting = Snapshots.active()
+				.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.points(612)
+				.secondsToStart(42)
+				.knife(false)
+				.doses(3)
+				.build();
+		check(waiting, Step.PREP, "Get ready", "", Target.CRATE_KNIFE, Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(waiting.toBuilder()
+				.knife(true)
+				.doses(4)
+				.build(), Step.READY, "Ready", "", Target.MY_BRAZIER);
+		check(waiting.toBuilder()
+				.freeSlots(0)
+				.build(), Step.MAKE_SPACE, "Make space", "");
+		check(waiting.toBuilder()
+				.freeSlots(0)
+				.unfinishedPotions(1)
+				.herbs(1)
+				.build(), Step.PREP, "Get ready", "", Target.BAG_MIX);
+		assertFalse(advise(waiting).isProcessing());
+	}
+
+	/** Nothing from one round reaches the next, after the lobby, after leaving, or after a reset. */
+	@Test
+	public void noStateLeaks()
+	{
+		RoundSnapshot fresh = Snapshots.active()
+				.toBuilder()
+				.points(0)
+				.roots(4)
+				.freeSlots(21)
+				.myBrazier(BrazierState.UNLIT)
+				.build();
+		Advice expected = new StepAdvisor().advise(fresh, settings);
+		for (RoundPhase between : new RoundPhase[] {RoundPhase.WAITING, RoundPhase.OUTSIDE, null})
+		{
+			dirty();
+			if (between == null)
+				advisor.reset();
+			else
+				advise(Snapshots.active()
+						.toBuilder()
+						.phase(between)
+						.build());
+
+			assertEquals(expected, advise(fresh));
+		}
+	}
+
+	/** A round ending with nothing held says so; with fuel it says to feed now. */
+	@Test
+	public void roundEnding()
+	{
+		RoundSnapshot empty = Snapshots.holding(520, 0, 0)
+				.toBuilder()
+				.secondsLeft(7)
+				.build();
+		Advice wait = advise(empty);
+		assertEquals(Step.WAIT, wait.getStep());
+		assertEquals(Tone.SECURED, wait.getTone());
+		assertTrue(wait.getTargets().isEmpty());
+
+		advisor.reset();
+		check(Snapshots.holding(520, 6, 0)
+				.toBuilder()
+				.secondsLeft(15)
+				.build(), Step.FINISH, "Feed now", "6 left", Target.MY_BRAZIER);
+	}
+
+	/** Below the goal the end of a round fletches as many as still fit, then feeds. */
+	@Test
+	public void finishBelowTheGoal()
+	{
+		RoundSnapshot s = Snapshots.holding(300, 10, 0);
+		assertEquals(Step.CHOP, advise(s.toBuilder()
+				.secondsLeft(45)
+				.build()).getStep());
+		check(s.toBuilder()
+				.secondsLeft(38)
+				.build(), Step.FLETCH, "Fletch", "6 left", Target.BAG_FLETCH);
+		check(Snapshots.holding(300, 4, 6)
+				.toBuilder()
+				.secondsLeft(22)
+				.build(), Step.FINISH, "Feed now", "10 left", Target.MY_BRAZIER);
+		assertEquals(Step.FINISH, advise(Snapshots.holding(300, 4, 6)
+				.toBuilder()
+				.secondsLeft(27)
+				.build()).getStep());
+	}
+
+	/** Standing still near the end, a jittering estimate only ever counts the fletches down. */
+	@Test
+	public void fletchCountHoldsThroughJitter()
+	{
+		RoundSnapshot s = Snapshots.holding(300, 10, 0);
+		int[] seconds = {36, 34, 36, 33, 35, 31};
+		int last = Integer.MAX_VALUE;
+		for (int left : seconds)
+		{
+			Advice advice = advise(s.toBuilder()
+					.secondsLeft(left)
+					.build());
+			assertEquals(Step.FLETCH, advice.getStep());
+			int count = Integer.parseInt(advice.getNumber()
+					.replace(" left", ""));
+			assertTrue(last + " then " + count, count <= last);
+			last = count;
+		}
+
+		assertTrue(last < 5);
+	}
+
+	/** A jittering estimate does not flip the card between feeding, fletching and chopping. */
+	@Test
+	public void finishHoldsThroughJitter()
+	{
+		RoundSnapshot s = Snapshots.holding(520, 6, 0);
+		int[] seconds = {14, 16, 18, 13, 25, 14, 30, 12};
+		for (int left : seconds)
+			assertEquals(Step.FINISH, advise(s.toBuilder()
+					.secondsLeft(left)
+					.build()).getStep());
+
+		assertEquals(Step.FINISH, advise(s.toBuilder()
+				.secondsLeft(-1)
+				.build()).getStep());
+		assertEquals(Step.FEED, advise(s.toBuilder()
+				.secondsLeft(120)
+				.build()).getStep());
+	}
+
+	/** "Round ending" does not flicker either. */
+	@Test
+	public void waitHoldsThroughJitter()
+	{
+		RoundSnapshot s = Snapshots.holding(520, 0, 0);
+		int[] seconds = {7, 9, 6, 12, -1, 8};
+		for (int left : seconds)
+			assertEquals(Step.WAIT, advise(s.toBuilder()
+					.secondsLeft(left)
+					.build()).getStep());
+
+		assertEquals(Step.BURN, advise(s.toBuilder()
+				.secondsLeft(100)
+				.build()).getStep());
+	}
+
+	/** Short of the goal near the end, the missing points and the quickest fix are shown. */
+	@Test
+	public void shortfallHint()
+	{
+		RoundSnapshot s = Snapshots.holding(460, 0, 0)
+				.toBuilder()
+				.secondsLeft(25)
+				.build();
+		assertEquals("40 short", advise(s).getHint());
+		assertEquals("40 short: heal +75", advise(s.toBuilder()
+				.myPyromancerDown(true)
+				.inCorner(false)
+				.build()).getHint());
+		assertEquals("40 short: relight +25", advise(s.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.build()).getHint());
+		assertEquals("40 short: repair +25", advise(s.toBuilder()
+				.myBrazier(BrazierState.BROKEN)
+				.build()).getHint());
+		assertEquals("", advise(s.toBuilder()
+				.secondsLeft(120)
+				.build()).getHint());
+		assertEquals("", advise(s.toBuilder()
+				.points(500)
+				.build()).getHint());
+	}
+
+	/** Leaves a lot of state behind: processing, finishing, XP only, low warmth and a score. */
+	private void dirty()
+	{
+		advise(Snapshots.holding(100, 25, 0)
+				.toBuilder()
+				.warmth(10)
+				.doses(0)
+				.secondsLeft(12)
+				.myBrazier(BrazierState.BROKEN)
+				.hammer(false)
+				.build());
+	}
+
+	private static RoundSnapshot warm(RoundSnapshot s, int warmth)
+	{
+		return s.toBuilder()
+				.warmth(warmth)
+				.build();
+	}
+
+	private Advice advise(RoundSnapshot s)
+	{
+		return advisor.advise(s.toBuilder()
+				.tick(tick++)
+				.build(), settings);
+	}
+
+	private void check(RoundSnapshot s, Step step, String title, String number, Target... targets)
+	{
+		Advice advice = advise(s);
+		assertEquals(step, advice.getStep());
+		assertEquals(title, advice.getTitle());
+		assertEquals(number, advice.getNumber());
+		Set<Target> expected = EnumSet.noneOf(Target.class);
+		for (Target target : targets)
+			expected.add(target);
+
+		assertEquals(expected, advice.getTargets());
+	}
+
+	/** One dose that lifts warmth over the level ends the warning. */
+	@Test
+	public void oneDoseIsEnough()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 25, 0);
+		assertEquals(Step.DRINK, advise(warm(s, 16)).getStep());
+		assertEquals(Step.FLETCH, advise(warm(s, 46)).getStep());
+	}
+
+	/** With the unfinished potion already in the bag, the herb is what is missing. */
+	@Test
+	public void unfinishedPotionNeedsTheHerb()
+	{
+		RoundSnapshot s = Snapshots.holding(25, 5, 0)
+				.toBuilder()
+				.doses(0)
+				.unfinishedPotions(1)
+				.warmth(20)
+				.build();
+		assertEquals(EnumSet.of(Target.DOORS, Target.HERB_ROOTS), advise(s).getTargets());
+	}
+
+	/** After the goal, "Feed now" comes as soon as not one more root fits. */
+	@Test
+	public void feedNowWhenNoMoreRootsFit()
+	{
+		RoundSnapshot s = Snapshots.holding(520, 5, 0);
+		for (int seconds = 60; seconds > 0; seconds--)
+		{
+			Advice advice = advise(s.toBuilder()
+					.secondsLeft(seconds)
+					.build());
+			assertNotEquals("0 left", advice.getNumber());
+		}
+
+		assertEquals(Step.FINISH, advise(s.toBuilder()
+				.secondsLeft(18)
+				.build()).getStep());
+	}
+
+	/** With no doses left, food in the bag is eaten before anything is fetched. */
+	@Test
+	public void foodStandsInForAPotion()
+	{
+		RoundSnapshot s = warm(Snapshots.holding(100, 5, 0), 20).toBuilder()
+				.food(2)
+				.build();
+		assertEquals("Drink potion", advise(s).getTitle());
+		check(s.toBuilder()
+				.doses(0)
+				.build(), Step.DRINK, "Eat food", "20%", Target.BAG_FOOD);
+	}
+
+	/** Walking off with one root left and chopping again starts a new load. */
+	@Test
+	public void choppingAgainStartsANewLoad()
+	{
+		advise(Snapshots.holding(520, 25, 0));
+		RoundSnapshot left = Snapshots.holding(520, 1, 0);
+		assertEquals(Step.FEED, advise(left).getStep());
+		assertEquals(Step.FEED, advise(left.toBuilder()
+				.activity(Activity.CHOPPING)
+				.build()).getStep());
+		assertEquals(Step.BURN, advise(Snapshots.holding(520, 2, 0)
+				.toBuilder()
+				.activity(Activity.CHOPPING)
+				.build()).getStep());
+	}
+
+	/** Sixteen held roots are worth 400 points only with the time to fletch them. */
+	@Test
+	public void heldRootsNeedTimeToFletch()
+	{
+		RoundSnapshot s = Snapshots.holding(0, 16, 0)
+				.toBuilder()
+				.doses(0)
+				.build();
+		assertTrue(advise(s.toBuilder()
+				.secondsLeft(66)
+				.build()).isXpOnly());
+	}
+
+	/** The missing potion stays marked after the first points, without taking over the next click. */
+	@Test
+	public void noPotionIsMarkedAllRound()
+	{
+		RoundSnapshot none = Snapshots.active()
+				.toBuilder()
+				.doses(0)
+				.build();
+		Advice advice = advise(none);
+		assertTrue(advice.isNoPotion());
+		assertEquals(Step.CHOP, advice.getStep());
+		assertEquals(EnumSet.of(Target.ROOTS), advice.getTargets());
+		assertEquals(EnumSet.of(Target.CRATE_POTION, Target.HERB_ROOTS), advice.getOutlines());
+
+		assertFalse(advise(Snapshots.active()).isNoPotion());
+		assertFalse(advise(none.toBuilder()
+				.food(1)
+				.build()).isNoPotion());
+
+		settings = settings.toBuilder()
+				.dosesWanted(0)
+				.build();
+		assertFalse(advise(none).isNoPotion());
+	}
+}
