@@ -1,0 +1,112 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.wintertodtmass;
+
+import lombok.Builder;
+import lombok.Value;
+
+/** Everything the card needs, with no RuneLite types. An int said to be unknown at -1 is shown as a dash. */
+@Value
+@Builder(toBuilder = true)
+class PanelModel
+{
+	/** The between-rounds card, with the tools and potions, instead of the round card. */
+	boolean lobby;
+
+	/** The step's name. */
+	@Builder.Default
+	String title = "";
+
+	/** The line under the title: the points, or a hint. */
+	@Builder.Default
+	String line = "";
+
+	/** The short text at the right; empty when there is none. */
+	@Builder.Default
+	String number = "";
+
+	/** The meaning of the card's colour. */
+	@Builder.Default
+	Tone tone = Tone.NEUTRAL;
+
+	/** The item picture inside the ring. */
+	@Builder.Default
+	PanelIcon icon = PanelIcon.NONE;
+
+	/** The share of the points goal already scored, 0 to 1. */
+	double solid;
+
+	/** The share of the goal covered once the bag is fed, 0 to 1. */
+	double faint;
+
+	/** The points goal is scored. */
+	boolean secured;
+
+	/** Warmth, 0 to 100; -1 when unknown. */
+	int warmth;
+
+	/** The warmth that counts as low, marked on the bar; 0 for no mark. */
+	int warmthMark;
+
+	/** Warmth is below the mark. */
+	boolean warmthLow;
+
+	/** The Wintertodt's energy, 0 to 100; -1 when unknown. */
+	int energy;
+
+	/** Seconds until the next round; -1 when unknown. */
+	int countdown;
+
+	/** An axe is carried. */
+	boolean axe;
+
+	/** A knife is carried. */
+	boolean knife;
+
+	/** A tinderbox is carried. */
+	boolean tinderbox;
+
+	/** A hammer is carried. */
+	boolean hammer;
+
+	/** The hammer is one of the tools the player wants. */
+	boolean showHammer;
+
+	/** Rejuvenation doses carried. */
+	int doses;
+
+	/** Rejuvenation doses wanted. */
+	int dosesWanted;
+
+	/** Warm items worn. */
+	int warmItems;
+
+	/** The card's edge flashes, because the player has stopped. */
+	boolean flashing;
+
+	/** The last round's result, for a few seconds after it; empty otherwise. */
+	@Builder.Default
+	String result = "";
+}

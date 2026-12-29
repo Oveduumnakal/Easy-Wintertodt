@@ -1,0 +1,136 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.wintertodtmass;
+
+import java.awt.Dimension;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+
+/** The card keeps its shape while RuneLite resizes it side by side. */
+public class PanelResizeTest
+{
+	private final PanelResize resize = new PanelResize();
+
+	private Dimension update(int width, int height)
+	{
+		return resize.update(new Dimension(width, height));
+	}
+
+	@Test
+	public void startsAtTheDesignSize()
+	{
+		assertEquals(new Dimension(190, 87), resize.update(null));
+		assertEquals(1, resize.scale(), 0);
+	}
+
+	@Test
+	public void aStoredSizeComesBack()
+	{
+		assertEquals(new Dimension(380, 174), update(380, 174));
+		assertEquals(2, resize.scale(), 0);
+		assertSame(resize.update(new Dimension(380, 174)), resize.update(new Dimension(380, 174)));
+	}
+
+	@Test
+	public void draggingTheSideScalesBothWaysWhileRuneLiteHoldsTheHeight()
+	{
+		resize.update(null);
+		assertEquals(new Dimension(285, 131), update(285, 87));
+		assertEquals(new Dimension(380, 174), update(380, 87));
+		assertEquals(new Dimension(380, 174), update(380, 174));
+		assertEquals(new Dimension(228, 104), update(228, 87));
+		assertEquals(new Dimension(190, 87), update(190, 87));
+	}
+
+	@Test
+	public void draggingTheBottomScalesBothWays()
+	{
+		resize.update(null);
+		assertEquals(new Dimension(380, 174), update(190, 174));
+		assertEquals(new Dimension(286, 131), update(190, 131));
+	}
+
+	@Test
+	public void aSecondDragStartsFromTheNewSize()
+	{
+		resize.update(null);
+		update(380, 87);
+		update(380, 174);
+		assertEquals(new Dimension(285, 131), update(285, 174));
+	}
+
+	@Test
+	public void draggingACornerTakesTheMiddle()
+	{
+		resize.update(null);
+		update(380, 87 * 3);
+		assertEquals(2.5, resize.scale(), 1e-9);
+	}
+
+	@Test
+	public void staysBetweenTheSmallestAndLargest()
+	{
+		resize.update(null);
+		update(70, 87);
+		assertEquals(PanelResize.MIN_SCALE, resize.scale(), 0);
+		update(5000, 65);
+		assertEquals(PanelResize.MAX_SCALE, resize.scale(), 0);
+	}
+
+	@Test
+	public void aResetGoesBackToTheDesignSize()
+	{
+		update(380, 174);
+		assertEquals(new Dimension(190, 87), resize.update(null));
+	}
+
+	@Test
+	public void aCornerDragMovesSmoothlyWhenOnlyOneAxisChanges()
+	{
+		resize.update(null);
+		update(200, 90);
+		int[][] mouse = {{300, 100}, {300, 101}, {301, 101}, {301, 102}, {302, 102}, {302, 103}};
+		int last = update(299, 100).width;
+		for (int[] at : mouse)
+		{
+			int width = update(at[0], at[1]).width;
+			assertEquals(last, width, 3);
+			last = width;
+		}
+	}
+
+	@Test
+	public void aSideCanBeDraggedAfterACorner()
+	{
+		resize.update(null);
+		update(380, 87 * 3);
+		Dimension drawn = resize.update(new Dimension(475, 218));
+		assertEquals(new Dimension(285, 131), update(285, drawn.height));
+		assertEquals(new Dimension(380, 174), update(380, drawn.height));
+	}
+}

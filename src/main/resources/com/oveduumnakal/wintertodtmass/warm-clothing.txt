@@ -1,0 +1,180 @@
+# Warm items, one name per line; case does not matter.
+# Source: https://oldschool.runescape.wiki/w/Warmth, section "Warm clothing", read 2026-12-29.
+# Unconfirmed in game: that each name here is the in-game item name.
+# The Fremennik graceful pieces are not here: in game they share their name with plain graceful,
+# which is not warm. WintertodtIds lists them by item ID.
+Santa mask
+Antisanta mask
+Bunnyman mask
+Larupia hat
+Graahk headdress
+Kyatt hat
+Chicken head
+Evil chicken head
+Pyromancer hood
+Santa hat
+Black santa hat
+Inverted santa hat
+Festive elf hat
+Festive games crown
+Bearhead
+Fire tiara
+Elemental tiara
+Lumberjack hat
+Forestry hat
+Snow goggles & hat
+Snowglobe helmet
+Firemaking hood
+Fire max hood
+Infernal max hood
+Bomber cap
+Cap and goggles
+Bobble hat
+Earmuffs
+Wolf mask
+Woolly hat
+Jester hat
+Tri-jester hat
+Slayer helmet
+Slayer helmet (i)
+Araxyte slayer helmet
+Araxyte slayer helmet (i)
+Black slayer helmet
+Black slayer helmet (i)
+Green slayer helmet
+Green slayer helmet (i)
+Hydra slayer helmet
+Hydra slayer helmet (i)
+Purple slayer helmet
+Purple slayer helmet (i)
+Red slayer helmet
+Red slayer helmet (i)
+Turquoise slayer helmet
+Turquoise slayer helmet (i)
+Twisted slayer helmet
+Twisted slayer helmet (i)
+Tzkal slayer helmet
+Tzkal slayer helmet (i)
+Tztok slayer helmet
+Tztok slayer helmet (i)
+Vampyric slayer helmet
+Vampyric slayer helmet (i)
+Hooded slayer helmet
+Hooded slayer helmet (i)
+Jester scarf
+Tri-jester scarf
+Woolly scarf
+Bobble scarf
+Gnome scarf
+Rainbow scarf
+Festive scarf
+Santa gloves
+Antisanta gloves
+Bunny paws
+Clue hunter gloves
+Gloves of silence
+Fremennik gloves
+Warm gloves
+Grey gloves
+Red gloves
+Yellow gloves
+Teal gloves
+Purple gloves
+Firemaking cape
+Firemaking cape(t)
+Firemaking cape (t)
+Max cape
+Fire cape
+Fire max cape
+Infernal cape
+Infernal max cape
+Obsidian cape
+Obsidian cape (r)
+Accumulator max cape
+Ardougne max cape
+Assembler max cape
+Mythical max cape
+Imbued Guthix max cape
+Imbued Saradomin max cape
+Imbued Zamorak max cape
+Guthix max cape
+Saradomin max cape
+Zamorak max cape
+Wolf cloak
+Rainbow cape
+Clue hunter cloak
+Staff of fire
+Fire battlestaff
+Lava battlestaff
+Steam battlestaff
+Smoke battlestaff
+Mystic fire staff
+Mystic lava staff
+Mystic steam staff
+Mystic smoke staff
+Twinflame staff
+Infernal axe
+Infernal pickaxe
+Infernal harpoon
+Volcanic abyssal whip
+Ale of the gods
+Bruma torch
+Dragon candle dagger
+Tome of Fire
+Bruma torch (off-hand)
+Lit bug lantern
+Santa jacket
+Antisanta jacket
+Bunny top
+Clue hunter garb
+Polar camo top
+Wood camo top
+Jungle camo top
+Desert camo top
+Larupia top
+Graahk top
+Kyatt top
+Bomber jacket
+Yak-hide armour
+Pyromancer garb
+Chicken wings
+Evil chicken wings
+Ugly halloween jumper
+Christmas jumper
+Oldschool jumper
+Rainbow jumper
+Icy jumper
+Beer belly sweater
+Jad jumper
+Santa pantaloons
+Antisanta pantaloons
+Bunny legs
+Clue hunter trousers
+Polar camo legs
+Wood camo legs
+Jungle camo legs
+Desert camo legs
+Larupia legs
+Graahk legs
+Kyatt legs
+Chicken legs
+Evil chicken legs
+Pyromancer robe
+Ring of the elements
+Santa boots
+Antisanta boots
+Bunny feet
+Clue hunter boots
+Pyromancer boots
+Chicken feet
+Evil chicken feet
+Festive elf slippers
+Mole slippers
+Holy moleys
+Bear feet
+Demon feet
+Frog slippers
+Bob the cat slippers
+Jad slippers
+Cow slippers
+Brutus slippers
