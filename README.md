@@ -1,7 +1,9 @@
-<p align="center"><img src="docs/banner.png" alt="Wintertodt Mass Helper" width="600"></p>
+<p align="center"><img src="docs/banner.jpg" alt="Easy Wintertodt" width="600"></p>
 
-Wintertodt Mass Helper is a RuneLite plugin for mass Wintertodt games. It shows you the next click, gets you to 500
+Easy Wintertodt is a RuneLite plugin for mass Wintertodt games. It shows you the next click, gets you to 500
 points with as few fletches as possible, and then switches you to burning plain roots for Firemaking XP.
+
+![The start of a round: the roots to chop, how many, and where to stand](docs/game-chop.jpg)
 
 ## Features
 
@@ -19,11 +21,28 @@ points with as few fletches as possible, and then switches you to burning plain 
   Once 500 points are secured the ring turns green and the knife is left alone. The panel shows how many roots still
   fit in the time left, and says "Feed now" when it is time to empty your bag.
 
-  ![The panel after 500 points](docs/panel-burn.png)
+  ![Chopping and burning after 500 points](docs/game-burn.jpg)
 
 - **Highlights in the arena and in your bag**
 
   The brazier, roots or bag items for the next step glow. The glow fades while you are already doing the right thing.
+  Set how thick the outline is with "Outline width".
+
+- **Where to stand**
+
+  The tile where snowfall and a breaking brazier are least likely to hit you is outlined, for chopping, fletching and
+  feeding. Turn it off with "Show where to stand".
+
+  ![The brazier to feed and the tile to stand on](docs/game-feed.jpg)
+
+- **A count where you are looking**
+
+  A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed.
+  The last 5 seconds before a round are counted down over your brazier.
+
+  ![The floating cards](docs/floating-cards.png)
+
+  ![The countdown over the brazier](docs/game-countdown.jpg)
 
 ### Supplies
 
@@ -32,14 +51,25 @@ points with as few fletches as possible, and then switches you to burning plain 
   Between rounds every crate you still need is outlined, together with the sprouting roots for potions. Each outline
   goes away as soon as you have the item.
 
+  ![The crates and the sprouting roots you still need](docs/game-crates.jpg)
+
   ![The panel between rounds](docs/panel-lobby.png)
+
+- **Rewards owed**
+
+  The rewards waiting for you are shown over the reward cart in the camp, and in a box next to the panel between rounds.
+  After a round the box also shows how many that round paid, like "+3".
+
+  ![The rewards over the cart](docs/game-rewards.jpg)
+
+  ![The end of a round that paid three rewards](docs/game-round-end.jpg)
 
 ### Staying alive and useful
 
 - **Low warmth**
 
-  The potion glows red when your warmth gets low. The level is worked out from your Firemaking level, warm clothing
-  and the lit braziers, or you can set your own.
+  The potion glows red when your warmth gets low, or your food if you have no potion left. The level is worked out from
+  your Firemaking level, warm clothing and the lit braziers, or you can set your own.
 
   ![The panel at low warmth](docs/panel-low-warmth.png)
 
@@ -51,8 +81,8 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 - **Click again, step done and danger**
 
-  Three short sounds with their own volume. "Important only" drops the idle sound. A RuneLite notification can be
-  sent as well.
+  Three short sounds with their own volume. "Step done" plays when it is time to stop chopping or fletching.
+  "Important only" drops the idle sound. A RuneLite notification can be sent as well.
 
 ### Display
 
@@ -63,7 +93,7 @@ points with as few fletches as possible, and then switches you to burning plain 
 
 - **Hide other players**
 
-  Optional. Stops drawing everyone else while you are in the Wintertodt area.
+  Optional. Stops drawing everyone else and their pets while you are in the Wintertodt area.
 
 ## Avoiding double alerts
 
@@ -75,10 +105,10 @@ RuneLite's own plugins can sound for the same events. To hear only this plugin, 
 ## Credits
 
 The panel uses the Noto Sans font under the
-[SIL Open Font License](src/main/resources/com/oveduumnakal/wintertodtmass/fonts/OFL.txt).
+[SIL Open Font License](src/main/resources/com/oveduumnakal/easywintertodt/fonts/OFL.txt).
 
 ## Links
 
-- [Report a bug](https://github.com/Oveduumnakal/Wintertodt-Mass-Helper-Plugin/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/Oveduumnakal/Wintertodt-Mass-Helper-Plugin/issues/new?template=feature_request.yml)
+- [Report a bug](https://github.com/Oveduumnakal/Easy-Wintertodt/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/Oveduumnakal/Easy-Wintertodt/issues/new?template=feature_request.yml)
 - [Buy me a coffee](https://buymeacoffee.com/oveduumnakal)

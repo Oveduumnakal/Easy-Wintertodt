@@ -1,0 +1,261 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.easywintertodt;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/** The drawn card, checked pixel by pixel where it matters. */
+public class PanelPainterTest
+{
+	private static final int PAD = 20;
+
+	private final PanelPainter painter = new PanelPainter(icons());
+
+	private static Map<PanelIcon, BufferedImage> icons()
+	{
+		Map<PanelIcon, BufferedImage> icons = new EnumMap<>(PanelIcon.class);
+		for (PanelIcon icon : PanelIcon.values())
+		{
+			BufferedImage image = new BufferedImage(36, 32, BufferedImage.TYPE_INT_ARGB);
+			Graphics2D g = image.createGraphics();
+			g.setColor(Color.MAGENTA);
+			g.fillRect(8, 8, 20, 16);
+			g.dispose();
+			icons.put(icon, image);
+		}
+
+		return icons;
+	}
+
+	private BufferedImage draw(PanelModel model, double scale, long millis)
+	{
+		BufferedImage image = new BufferedImage((int) (PanelPainter.W * scale) + 2 * PAD,
+			(int) (PanelPainter.H * scale) + 2 * PAD, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		g.translate(PAD, PAD);
+		painter.paint(g, model, scale, millis);
+		g.dispose();
+
+		return image;
+	}
+
+	private static List<PanelModel> awkward()
+	{
+		String wide = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+		PanelModel round = PanelModel.builder()
+			.title(wide)
+			.line(wide)
+			.number(wide)
+			.icon(PanelIcon.ROOT)
+			.tone(Tone.DANGER)
+			.solid(1)
+			.faint(1)
+			.warmth(100)
+			.warmthMark(70)
+			.energy(100)
+			.flashing(true)
+			.build();
+		PanelModel unknown = round.toBuilder()
+			.warmth(-1)
+			.energy(-1)
+			.solid(0)
+			.faint(0)
+			.build();
+		PanelModel lobby = round.toBuilder()
+			.lobby(true)
+			.showHammer(true)
+			.dosesWanted(28)
+			.doses(27)
+			.countdown(6000)
+			.warmItems(-1)
+			.build();
+		PanelModel result = lobby.toBuilder()
+			.showHammer(false)
+			.countdown(-1)
+			.result(wide + ", " + wide)
+			.build();
+
+		return List.of(round, unknown, lobby, result);
+	}
+
+	@Test
+	public void nothingIsDrawnOutsideTheCardAtAnyScale()
+	{
+		for (double scale : new double[] {0.75, 1, 2, 3})
+			for (PanelModel model : awkward())
+			{
+				BufferedImage image = draw(model, scale, 300);
+				List<String> outside = new ArrayList<>();
+				for (int y = 0; y < image.getHeight(); y++)
+					for (int x = 0; x < image.getWidth(); x++)
+					{
+						boolean margin = x < PAD - 1 || y < PAD - 1 || x > PAD + PanelPainter.W * scale + 1
+							|| y > PAD + PanelPainter.H * scale + 1;
+						if (margin && image.getRGB(x, y) != 0)
+							outside.add(x + "," + y);
+					}
+
+				assertTrue(scale + " " + outside, outside.isEmpty());
+			}
+	}
+
+	@Test
+	public void longTextsStayOffTheRightEdge()
+	{
+		for (PanelModel model : awkward())
+		{
+			PanelModel long1 = model.toBuilder()
+				.flashing(false)
+				.build();
+			PanelModel empty = long1.toBuilder()
+				.title("")
+				.line("")
+				.number("")
+				.result("")
+				.build();
+			BufferedImage with = draw(long1, 2, 0);
+			BufferedImage without = draw(empty, 2, 0);
+			for (int y = PAD; y < PAD + 48; y++)
+				for (int x = PAD + 2 * 180; x < with.getWidth(); x++)
+					assertEquals(without.getRGB(x, y), with.getRGB(x, y));
+		}
+	}
+
+	@Test
+	public void theEdgeFlashesAmberUnderTwiceASecond()
+	{
+		assertTrue(1000.0 / PanelPainter.FLASH_MILLIS < 2);
+		assertEquals(0, PanelPainter.pulse(0), 1e-9);
+		assertEquals(1, PanelPainter.pulse(PanelPainter.FLASH_MILLIS / 2), 1e-9);
+		PanelModel model = PanelModel.builder()
+			.flashing(true)
+			.build();
+		int dim = draw(model, 1, 0).getRGB(PAD + 95, PAD);
+		int bright = draw(model, 1, PanelPainter.FLASH_MILLIS / 2).getRGB(PAD + 95, PAD);
+		assertNotEquals(dim, bright);
+		Color edge = new Color(bright, true);
+		assertTrue(edge.getRed() > 200 && edge.getBlue() < 130);
+	}
+
+	@Test
+	public void theIconIsDrawnInTheRing()
+	{
+		PanelModel model = PanelModel.builder()
+			.icon(PanelIcon.ROOT)
+			.build();
+		assertEquals(Color.MAGENTA.getRGB(), draw(model, 2, 0).getRGB(PAD + 50, PAD + 50));
+	}
+
+	@Test
+	public void theBundledFontsLoadAndAMissingOneFallsBack()
+	{
+		for (String weight : new String[] {"Regular", "Medium", "Bold"})
+			assertTrue(PanelPainter.load("fonts/NotoSans-" + weight + ".ttf", Font.PLAIN)
+				.getFamily()
+				.startsWith("Noto Sans"));
+
+		Font fallback = PanelPainter.load("fonts/none.ttf", Font.BOLD);
+		assertEquals(Font.SANS_SERIF, fallback.getName());
+		assertNull(PanelPainter.class.getResourceAsStream("fonts/none.ttf"));
+		assertTrue(PanelPainter.class.getResource("fonts/OFL.txt") != null);
+	}
+
+	@Test
+	public void clippingEndsInAnEllipsisThatFits()
+	{
+		Font font = PanelPainter.load("fonts/NotoSans-Regular.ttf", Font.PLAIN)
+			.deriveFont(11f);
+		assertEquals("Chop", PanelPainter.clip("Chop", font, 100));
+		String cut = PanelPainter.clip("A very long hint that cannot fit", font, 60);
+		assertTrue(cut.endsWith("\u2026"));
+		assertTrue(PanelPainter.width(cut, font) <= 60);
+		assertEquals("", PanelPainter.clip("Chop", font, 1));
+	}
+
+	@Test
+	public void everyTitleAndTheWidestHintFitAtTheirSmallestSize()
+	{
+		Font title = PanelPainter.load("fonts/NotoSans-Medium.ttf", Font.PLAIN)
+			.deriveFont(10f);
+		for (String text : new String[] {"Wait for brazier", "Get a tinderbox", "Go to safe area", "Heal pyromancer",
+			"Relight brazier", "Use lit brazier", "Chop and burn"})
+			assertTrue(text, PanelPainter.width(text, title) <= 125);
+
+		Font line = PanelPainter.load("fonts/NotoSans-Regular.ttf", Font.PLAIN)
+			.deriveFont(8.5f);
+		Font number = PanelPainter.load("fonts/NotoSans-Bold.ttf", Font.BOLD)
+			.deriveFont(12f);
+		double room = 125 - PanelPainter.width("+25", number) - 6;
+		assertTrue(PanelPainter.width("499 short: relight +25", line) <= room);
+	}
+
+	/** The colour near the right end of a bar, which tells its level. */
+	private Color barEnd(int warmth, int energy, boolean ofWarmth)
+	{
+		PanelModel model = PanelModel.builder()
+			.warmth(warmth)
+			.energy(energy)
+			.build();
+		int level = ofWarmth ? warmth : energy;
+		int x = PAD + (int) (4 * (26 + 1.2 * level - 3));
+		int y = PAD + (int) (4 * (ofWarmth ? 61.5 : 75.5));
+
+		return new Color(draw(model, 4, 0).getRGB(x, y), true);
+	}
+
+	@Test
+	public void warmthGoesFromYellowToRed()
+	{
+		Color full = barEnd(100, 50, true);
+		Color half = barEnd(50, 50, true);
+		Color low = barEnd(12, 50, true);
+		assertTrue(full.getRed() > 240 && full.getGreen() > 180);
+		assertTrue(half.getGreen() < full.getGreen() - 60 && half.getGreen() > low.getGreen() + 40);
+		assertTrue(low.getRed() > 190 && low.getGreen() < 60);
+	}
+
+	@Test
+	public void energyGoesFromIcyBlueToNavy()
+	{
+		Color full = barEnd(50, 100, false);
+		Color low = barEnd(50, 12, false);
+		assertTrue(full.getRed() > 150 && full.getGreen() > 200);
+		assertTrue(low.getRed() < 70 && low.getGreen() < 100 && low.getBlue() > 150);
+	}
+}
