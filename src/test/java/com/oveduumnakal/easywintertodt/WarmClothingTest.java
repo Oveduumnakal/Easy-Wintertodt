@@ -43,6 +43,11 @@ public class WarmClothingTest
 		assertTrue(WarmClothing.isWarm("Bruma torch"));
 		assertTrue(WarmClothing.isWarm("Yak-hide armour"));
 		assertTrue(WarmClothing.isWarm("Clue\u00a0hunter garb"));
+		assertTrue(WarmClothing.isWarm("Colourful jumper"));
+		assertTrue(WarmClothing.isWarm("Ugly halloween jumper (black)"));
+		assertTrue(WarmClothing.isWarm("Dizana's max cape"));
+		assertTrue(WarmClothing.isWarm("Infernal cape (l)"));
+		assertTrue(WarmClothing.isWarm("Masori assembler max cape (l)"));
 	}
 
 	/** Look-alikes the wiki rules out, plain graceful, comments and nothing at all. */
@@ -50,6 +55,7 @@ public class WarmClothingTest
 	public void notWarm()
 	{
 		assertFalse(WarmClothing.isWarm("Lumberjack top"));
+		assertFalse(WarmClothing.isWarm("Ava's assembler (l)"));
 		assertFalse(WarmClothing.isWarm("Bunny ears"));
 		assertFalse(WarmClothing.isWarm("Graceful hood"));
 		assertFalse(WarmClothing.isWarm("Tinderbox"));

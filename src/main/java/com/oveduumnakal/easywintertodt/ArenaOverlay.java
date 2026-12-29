@@ -47,7 +47,6 @@ import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
 final class ArenaOverlay extends Overlay
 {
 	private static final int FEATHER = 2;
-	private static final int THIN = 2;
 	private static final double FILL_SHARE = 0.2;
 
 	private final Client client;
@@ -75,20 +74,16 @@ final class ArenaOverlay extends Overlay
 	{
 		long now = System.currentTimeMillis();
 		double shown = fade.update(!highlights.isBusy(), now);
-		double strength = shown * HighlightStyle.glow(now, config.glowSpeed(), highlights.isUrgent());
-		Color color = HighlightStyle.scale(highlights.color(), strength);
-
+		double glow = HighlightStyle.glow(now, config.glowSpeed(), highlights.isUrgent());
 		for (Target target : highlights.targets())
 		{
-			if (target == Target.BAG_MIX)
-				outline(arena.npc(target), HighlightStyle.scale(HighlightState.SECOND, shown), THIN, 0);
-			else
-				next(graphics, target, color);
+			double strength = HighlightState.isFading(target) ? shown * glow : glow;
+			next(graphics, target, HighlightStyle.scale(highlights.color(target), strength));
 		}
 
 		for (Target target : highlights.outlines())
 		{
-			Color second = HighlightState.outlineColor(target, config.highlightColor());
+			Color second = highlights.outlineColor(target, config.highlightColor());
 			outline(arena.npc(target), second, config.outlineWidth(), 0);
 			outline(arena.object(target), second, config.outlineWidth(), 0);
 		}
@@ -109,15 +104,21 @@ final class ArenaOverlay extends Overlay
 
 	private void outline(TileObject object, Color color, int width, int feather)
 	{
-		if (isOnScreenPlane(object) && color.getAlpha() > 0)
-			renderer.drawOutline(object, width, color, feather);
+		if (!isOnScreenPlane(object) || color.getAlpha() == 0)
+			return;
+
+		renderer.drawOutline(object, width + HighlightStyle.RIM, HighlightStyle.rim(color), FEATHER);
+		renderer.drawOutline(object, width, color, feather);
 	}
 
 	private void outline(NPC npc, Color color, int width, int feather)
 	{
-		if (npc != null && color.getAlpha() > 0
-				&& npc.getWorldLocation().getPlane() == client.getTopLevelWorldView().getPlane())
-			renderer.drawOutline(npc, width, color, feather);
+		if (npc == null || color.getAlpha() == 0
+				|| npc.getWorldLocation().getPlane() != client.getTopLevelWorldView().getPlane())
+			return;
+
+		renderer.drawOutline(npc, width + HighlightStyle.RIM, HighlightStyle.rim(color), FEATHER);
+		renderer.drawOutline(npc, width, color, feather);
 	}
 
 	private void fill(Graphics2D graphics, TileObject object, Color color)

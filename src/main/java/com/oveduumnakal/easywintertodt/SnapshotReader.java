@@ -27,6 +27,9 @@ package com.oveduumnakal.easywintertodt;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
@@ -49,8 +52,18 @@ import net.runelite.client.eventbus.Subscribe;
 @Singleton
 final class SnapshotReader
 {
+	private static final Logger log = LoggerFactory.getLogger(SnapshotReader.class);
+
 	private static final int MAX_WARM_ITEMS = 4;
 	private static final int FULL_WARMTH = 1000;
+
+	/** The four brazier pictures on the game's display. */
+	private static final int[] BRAZIER_PARTS = {
+		InterfaceID.WintStatus.BRAZIER1,
+		InterfaceID.WintStatus.BRAZIER2,
+		InterfaceID.WintStatus.BRAZIER3,
+		InterfaceID.WintStatus.BRAZIER4,
+	};
 
 	private final Client client;
 	private final ArenaTracker arena;
@@ -58,6 +71,10 @@ final class SnapshotReader
 	private final WarmFood food;
 	private final PhaseTracker phases = new PhaseTracker();
 	private final RoundForecast forecast = new RoundForecast();
+	private final ToolMemory tools = new ToolMemory();
+
+	/** Ticks in a row in which the display could not be read. */
+	private int unreadable;
 
 	@Inject
 	SnapshotReader(Client client, ArenaTracker arena, ActivityTracker activity, WarmFood food)
@@ -108,7 +125,9 @@ final class SnapshotReader
 
 		Activity doing = activity.tick(player, at, bag);
 		arena.update(at, doing, phases.sawStart());
-		int lit = arena.litBraziers();
+		int lit = Math.max(arena.litBraziers(), litOnDisplay());
+		boolean mineLit = arena.myBrazierState() == BrazierState.LIT;
+		watchDisplay(phase, points);
 		if (roundStart || phase == RoundPhase.WAITING)
 			forecast.reset();
 
@@ -131,7 +150,7 @@ final class SnapshotReader
 				.food(food.count(ids(inventory)))
 				.unfinishedPotions(bag.getUnfinishedPotions())
 				.herbs(bag.getHerbs())
-				.axe(bag.isAxe())
+				.axe(tools.hasAxe(bag))
 				.knife(bag.isKnife())
 				.hammer(bag.isHammer())
 				.tinderbox(bag.isTinderbox())
@@ -141,8 +160,9 @@ final class SnapshotReader
 				.myBrazier(arena.myBrazierState())
 				.myPyromancerDown(arena.isMyPyromancerDown())
 				.litBraziers(lit)
-				.otherBrazierLit(arena.isOtherBrazierLit())
+				.otherBrazierLit(lit > (mineLit ? 1 : 0))
 				.brazierDistance(arena.brazierDistance())
+				.loadDistance(arena.loadDistance())
 				.inCorner(arena.isInCorner())
 				.inSafeArea(arena.isInSafeArea())
 				.activity(doing)
@@ -164,6 +184,36 @@ final class SnapshotReader
 		forecast.reset();
 		activity.reset();
 		arena.resetRound();
+		tools.reset();
+		unreadable = 0;
+	}
+
+	/**
+	 * How many braziers burn by the pictures on the game's display, which also knows the braziers too far away to be
+	 * in the scene.
+	 */
+	private int litOnDisplay()
+	{
+		int lit = 0;
+		for (int part : BRAZIER_PARTS)
+		{
+			Widget widget = client.getWidget(part);
+			if (widget != null && widget.getSpriteId() == WintertodtIds.SPRITE_LIT)
+				lit++;
+		}
+
+		return lit;
+	}
+
+	/** Writes the display's raw texts to the log once when they cannot be read, so a report can show what changed. */
+	private void watchDisplay(RoundPhase phase, int points)
+	{
+		boolean readable = phase == RoundPhase.WAITING || phase == RoundPhase.ACTIVE && points >= 0;
+		unreadable = readable ? 0 : unreadable + 1;
+		if (unreadable == StepAdvisor.LOADING_TICKS)
+			log.warn("Cannot read the Wintertodt display: energy '{}' '{}', points '{}'",
+					text(InterfaceID.WintStatus.ENERGY_TITLE), text(InterfaceID.WintStatus.ENERGY),
+					text(InterfaceID.WintStatus.POINTS));
 	}
 
 	/**

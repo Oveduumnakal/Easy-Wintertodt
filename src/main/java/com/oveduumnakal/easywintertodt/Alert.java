@@ -30,6 +30,9 @@ enum Alert
 	/** Warmth is low. */
 	DANGER("danger.wav"),
 
+	/** The points goal is scored. */
+	GOAL("goal.wav"),
+
 	/** Enough roots are chopped or fletched. */
 	STEP_DONE("step-done.wav"),
 

@@ -24,6 +24,9 @@
  */
 package com.oveduumnakal.easywintertodt;
 
+import java.awt.image.BufferedImage;
+import java.util.Map;
+
 /** Ordinary ticks for the alert and panel tests to start from. */
 final class FaceFixtures
 {
@@ -74,5 +77,14 @@ final class FaceFixtures
 			.icon(PanelIcon.ROOT)
 			.lowWarmthLevel(45)
 			.build();
+	}
+
+	/** A painter with these pictures, ready to draw. */
+	static PanelPainter painter(Map<PanelIcon, BufferedImage> pictures)
+	{
+		PanelPainter painter = new PanelPainter();
+		painter.prepare(pictures);
+
+		return painter;
 	}
 }

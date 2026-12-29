@@ -27,6 +27,8 @@ package com.oveduumnakal.easywintertodt;
 import javax.inject.Inject;
 
 import com.google.inject.Provides;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import net.runelite.api.GameState;
 import net.runelite.api.events.GameStateChanged;
@@ -48,6 +50,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 )
 public class EasyWintertodtPlugin extends Plugin
 {
+	private static final Logger log = LoggerFactory.getLogger(EasyWintertodtPlugin.class);
+
 	@Inject
 	private EasyWintertodtConfig config;
 
@@ -99,11 +103,26 @@ public class EasyWintertodtPlugin extends Plugin
 	@Inject
 	private RoundAlerts roundAlerts;
 
+	@Inject
+	private RelightWindow relightWindow;
+
+	@Inject
+	private EdgeArrow edgeArrow;
+
+	@Inject
+	private BagTabOverlay bagTabOverlay;
+
+	@Inject
+	private PanelPainter painter;
+
 	private final StepAdvisor advisor = new StepAdvisor();
 	private final PointsLag pointsLag = new PointsLag();
 	private final ResultTimer resultTimer = new ResultTimer();
 	private final RewardsEarned rewardsEarned = new RewardsEarned();
 	private final RoundLog roundLog = new RoundLog();
+
+	/** An error was logged already, so it is not repeated every tick. */
+	private boolean failed;
 
 	@Override
 	protected void startUp()
@@ -112,6 +131,7 @@ public class EasyWintertodtPlugin extends Plugin
 		eventBus.register(activityTracker);
 		eventBus.register(snapshotReader);
 		eventBus.register(gameDisplayHider);
+		painter.prepare(PanelIcon.pictures());
 		arenaTracker.startUp();
 		playerHider.startUp();
 		overlayManager.add(arenaOverlay);
@@ -120,6 +140,8 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.add(standOverlay);
 		overlayManager.add(floatOverlay);
 		overlayManager.add(stepPanel);
+		overlayManager.add(edgeArrow);
+		overlayManager.add(bagTabOverlay);
 	}
 
 	@Override
@@ -135,6 +157,8 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.remove(standOverlay);
 		overlayManager.remove(floatOverlay);
 		overlayManager.remove(stepPanel);
+		overlayManager.remove(edgeArrow);
+		overlayManager.remove(bagTabOverlay);
 		playerHider.shutDown();
 		gameDisplayHider.shutDown();
 		arenaTracker.shutDown();
@@ -160,8 +184,25 @@ public class EasyWintertodtPlugin extends Plugin
 			forget();
 	}
 
+	/** After an error nothing stays on the screen, since old advice is worse than none. */
 	@Subscribe
 	public void onGameTick(GameTick event)
+	{
+		try
+		{
+			update();
+		}
+		catch (RuntimeException e)
+		{
+			forget();
+			if (!failed)
+				log.warn("Could not work out this tick", e);
+
+			failed = true;
+		}
+	}
+
+	private void update()
 	{
 		RoundSnapshot raw = snapshotReader.read();
 		RoundSnapshot snapshot = pointsLag.settle(raw);
@@ -176,8 +217,8 @@ public class EasyWintertodtPlugin extends Plugin
 		AdvisorSettings settings = settings();
 		Advice advice = advisor.advise(snapshot, settings);
 		roundLog.log(raw, advice.getStep(), activityTracker.isInterrupted());
-		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.highlightNextStep(),
-				config.highlightSupplies());
+		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.dangerColor(),
+				config.highlightNextStep(), config.highlightSupplies());
 		playerHider.setHiding(config.hidePlayers());
 		roundAlerts.onTick(snapshot, advice, activityTracker.isInterrupted());
 
@@ -188,18 +229,21 @@ public class EasyWintertodtPlugin extends Plugin
 				.toBuilder()
 				.rewards(rewards)
 				.rewardsEarned(earned)
+				.cheering(roundAlerts.isCheering())
 				.build();
 		stepPanel.setTicksToStart(snapshot.getTicksToStart());
 		stepPanel.setModel(shown ? card : null);
-		floatOverlay.setStep(config.floatingCount() ? FloatModel.of(card, advice.getStep()) : null,
-				FloatModel.anchor(advice.getStep()), snapshot.getActivity() == Activity.CHOPPING);
+		floatOverlay.setStep(config.floatingCount() ? FloatModel.of(card, advice) : null,
+				FloatModel.anchor(advice), snapshot.getActivity() == Activity.CHOPPING);
 		floatOverlay.setCountdown(config.floatingCount() && snapshot.getPhase() == RoundPhase.WAITING);
+		relightWindow.update(snapshot, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
+		floatOverlay.setRelight(config.floatingCount() && FloatModel.isRelightCounted(snapshot, settings, advice));
+		boolean readable = shown && advice.getStep() != Step.UNREADABLE;
+		gameDisplayHider.update(config.hideGameDisplay(), readable && config.showPanel(), raw);
 		if (config.showStandTile())
 			standTile.update(advice.getStep());
 		else
 			standTile.clear();
-
-		gameDisplayHider.update(config.hideGameDisplay(), shown && config.showPanel(), raw);
 	}
 
 	/** Forgets the visit and stops drawing and hiding. Client thread only. */
@@ -215,6 +259,8 @@ public class EasyWintertodtPlugin extends Plugin
 		stepPanel.clear();
 		floatOverlay.setStep(null, null, false);
 		floatOverlay.setCountdown(false);
+		floatOverlay.setRelight(false);
+		relightWindow.reset();
 		standTile.clear();
 		playerHider.setHiding(false);
 		gameDisplayHider.show();
@@ -228,6 +274,7 @@ public class EasyWintertodtPlugin extends Plugin
 				.brazierCues(config.brazierCues())
 				.healCue(config.healCue())
 				.lowWarmthOverride(config.lowWarmth())
+				.goal(config.goal())
 				.build();
 	}
 }

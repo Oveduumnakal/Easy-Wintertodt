@@ -31,6 +31,7 @@ import java.util.Collections;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -52,7 +53,7 @@ public class FloatModelTest
 	@Test
 	public void saysTheSameAsTheMainCard()
 	{
-		FloatModel model = FloatModel.of(card("12 left"), Step.CHOP);
+		FloatModel model = FloatModel.of(card("12 left"), FaceFixtures.advice(Step.CHOP));
 		assertEquals("Chop", model.getTitle());
 		assertEquals("12 left", model.getNumber());
 		assertEquals(0.5, model.getFaint(), 0);
@@ -62,9 +63,9 @@ public class FloatModelTest
 	@Test
 	public void onlyStepsWithACountHaveOne()
 	{
-		assertNull(FloatModel.of(card(""), Step.CHOP));
-		assertNull(FloatModel.of(card("+75"), Step.HEAL));
-		assertNull(FloatModel.of(card("28%"), Step.DRINK));
+		assertNull(FloatModel.of(card(""), FaceFixtures.advice(Step.CHOP)));
+		assertNull(FloatModel.of(card("+75"), FaceFixtures.advice(Step.HEAL)));
+		assertNull(FloatModel.of(card("28%"), FaceFixtures.advice(Step.DRINK)));
 	}
 
 	@Test
@@ -74,6 +75,60 @@ public class FloatModelTest
 		assertEquals(Target.MY_BRAZIER, FloatModel.anchor(Step.FLETCH));
 		assertEquals(Target.MY_BRAZIER, FloatModel.anchor(Step.FINISH));
 		assertEquals(Target.LIT_BRAZIER, FloatModel.anchor(Step.MOVE_BRAZIER));
+	}
+
+	@Test
+	public void theTimeToRelightIsCountedInTenths()
+	{
+		assertEquals("2.4s", FloatModel.relight(2400).getNumber());
+		assertEquals("Relight +25", FloatModel.relight(2400).getTitle());
+		assertEquals(0.5, FloatModel.relight(1200).getSolid(), 0);
+		assertEquals("0.1s", FloatModel.relight(1).getNumber());
+		assertNull(FloatModel.relight(0));
+	}
+
+	/** Also while chopping, but not when warmth comes first or it cannot be lit. */
+	@Test
+	public void relightingIsCountedWhileThePlayerCanStillGo()
+	{
+		RoundSnapshot out = Snapshots.active()
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.tinderbox(true)
+				.build();
+		assertTrue(counted(out, Step.RELIGHT));
+		assertTrue(counted(out, Step.CHOP));
+		assertTrue(counted(out, Step.BURN));
+		assertFalse(counted(out, Step.DRINK));
+		assertFalse(counted(out, Step.HEAL));
+		assertFalse(counted(out.toBuilder()
+				.activity(Activity.LIGHTING)
+				.build(), Step.RELIGHT));
+		assertFalse(counted(out.toBuilder()
+				.myPyromancerDown(true)
+				.build(), Step.CHOP));
+		assertFalse(counted(out.toBuilder()
+				.tinderbox(false)
+				.build(), Step.CHOP));
+	}
+
+	private static boolean counted(RoundSnapshot s, Step step)
+	{
+		return FloatModel.isRelightCounted(s, Snapshots.settings(), FaceFixtures.advice(step));
+	}
+
+	/** Drinking takes the place of the card for the bag, where the player is looking; not between rounds. */
+	@Test
+	public void drinkingHoversWhereThePlayerWorks()
+	{
+		Advice drink = FaceFixtures.advice(Step.DRINK);
+		assertNull(FloatModel.anchor(drink));
+		assertEquals(Target.ROOTS, FloatModel.anchor(drink.toBuilder()
+				.bagStep(Step.CHOP)
+				.build()));
+		assertEquals("22%", FloatModel.of(card("22%"), drink.toBuilder()
+				.bagStep(Step.FEED)
+				.build()).getNumber());
 	}
 
 	@Test
@@ -100,11 +155,11 @@ public class FloatModelTest
 	@Test
 	public void tailPointsAtTheSpot()
 	{
-		PanelPainter painter = new PanelPainter(Collections.emptyMap());
-		FloatModel wide = FloatModel.of(card("WWWWWWWWWWWWWWWWWWWW"), Step.FEED);
+		PanelPainter painter = FaceFixtures.painter(Collections.emptyMap());
+		FloatModel wide = FloatModel.of(card("WWWWWWWWWWWWWWWWWWWW"), FaceFixtures.advice(Step.FEED));
 		BufferedImage image = new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = image.createGraphics();
-		painter.paintFloat(g, wide, 200, 150, 1.4);
+		painter.paintFloat(g, wide, 200, 150, 1.4, 0);
 		g.dispose();
 
 		int left = 400;
@@ -138,7 +193,7 @@ public class FloatModelTest
 		for (Step step : new Step[] {Step.LIGHT, Step.RELIGHT, Step.REPAIR})
 		{
 			assertEquals(Target.MY_BRAZIER, FloatModel.anchor(step));
-			assertEquals("+25", FloatModel.of(card("+25"), step).getNumber());
+			assertEquals("+25", FloatModel.of(card("+25"), FaceFixtures.advice(step)).getNumber());
 		}
 
 		int lit = FloatOverlay.brazierHeight(WintertodtIds.BRAZIER_LIT);

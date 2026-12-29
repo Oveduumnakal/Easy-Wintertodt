@@ -44,6 +44,8 @@ final class AlertCauses
 
 	private boolean potionChecked;
 
+	private int lastPoints = -1;
+
 	/**
 	 * Takes one tick's facts.
 	 *
@@ -61,6 +63,9 @@ final class AlertCauses
 
 		if (beganWithoutPotion(s, a))
 			due.add(AlertCause.NO_POTION);
+
+		if (goalReached(s))
+			due.add(AlertCause.GOAL_REACHED);
 
 		if (fletchingEnded(s, a))
 			due.add(AlertCause.FLETCHED_ENOUGH);
@@ -87,6 +92,31 @@ final class AlertCauses
 		chopping = false;
 		startSounded = false;
 		potionChecked = false;
+		lastPoints = -1;
+	}
+
+	/** Joining a round with the goal already scored makes no sound. */
+	private boolean goalReached(RoundSnapshot s)
+	{
+		if (s.getPhase() != RoundPhase.ACTIVE)
+		{
+			lastPoints = -1;
+			return false;
+		}
+
+		if (s.getPoints() < 0)
+			return false;
+
+		boolean reached = lastPoints >= 0 && lastPoints < FletchPlan.GOAL && s.getPoints() >= FletchPlan.GOAL;
+		lastPoints = s.getPoints();
+
+		return reached;
+	}
+
+	/** What the bag calls for, whatever goes before it, so a warmth or heal step never holds a sound back. */
+	private static Step bagStep(Advice a)
+	{
+		return a.getBagStep() == null ? a.getStep() : a.getBagStep();
 	}
 
 	/** Looked at once a round, so drinking the last dose later on makes no sound. */
@@ -137,14 +167,15 @@ final class AlertCauses
 		if (s.getPhase() == RoundPhase.UNKNOWN)
 			return false;
 
-		if (s.getPhase() != RoundPhase.ACTIVE || s.getRoots() + s.getKindling() == 0)
+		if (s.getPhase() != RoundPhase.ACTIVE || s.getRoots() + s.getKindling() == 0
+			|| s.getActivity() == Activity.FEEDING)
 		{
 			fletching = false;
 			fletchTicks = 0;
 			return false;
 		}
 
-		if (a.getStep() == Step.FLETCH)
+		if (bagStep(a) == Step.FLETCH)
 		{
 			fletchTicks++;
 			fletching |= fletchTicks > 1;
@@ -152,7 +183,7 @@ final class AlertCauses
 		}
 
 		fletchTicks = 0;
-		if (!fletching || !isDoneFletching(a.getStep()))
+		if (!fletching || !isDoneFletching(bagStep(a)))
 			return false;
 
 		fletching = false;
@@ -166,23 +197,24 @@ final class AlertCauses
 		if (s.getPhase() == RoundPhase.UNKNOWN)
 			return false;
 
-		if (s.getPhase() != RoundPhase.ACTIVE)
+		if (s.getPhase() != RoundPhase.ACTIVE || s.getActivity() == Activity.FEEDING)
 		{
 			chopping = false;
 			return false;
 		}
 
-		if (a.getStep() == Step.CHOP || a.getStep() == Step.BURN)
+		Step step = bagStep(a);
+		if (step == Step.CHOP || step == Step.BURN)
 		{
 			if (s.getActivity() == Activity.CHOPPING)
 				chopping = true;
-			else if (s.getActivity() == Activity.FEEDING || s.getActivity() == Activity.FLETCHING)
+			else if (s.getActivity() == Activity.FLETCHING)
 				chopping = false;
 
 			return false;
 		}
 
-		if (!chopping || !isAfterChopping(a.getStep()))
+		if (!chopping || !isAfterChopping(step))
 			return false;
 
 		chopping = false;

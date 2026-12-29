@@ -40,6 +40,9 @@ final class WarmClothing
 	/** The class resource that holds one item name per line. */
 	private static final String RESOURCE = "warm-clothing.txt";
 
+	/** What a cape made safe with a Trouver parchment has after its name. */
+	private static final String LOCKED = " (l)";
+
 	/** The warm item names, in lower case. */
 	private static final Set<String> NAMES = load();
 
@@ -50,7 +53,12 @@ final class WarmClothing
 	/** Returns whether the item with this name counts as warm; case and surrounding spaces do not matter. */
 	static boolean isWarm(String itemName)
 	{
-		return itemName != null && NAMES.contains(normalise(itemName));
+		if (itemName == null)
+			return false;
+
+		String name = normalise(itemName);
+		return NAMES.contains(name)
+				|| name.endsWith(LOCKED) && NAMES.contains(name.substring(0, name.length() - LOCKED.length()));
 	}
 
 	private static String normalise(String name)

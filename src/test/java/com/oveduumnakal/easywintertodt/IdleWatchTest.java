@@ -154,7 +154,7 @@ public class IdleWatchTest
 	{
 		RoundSnapshot idle = doing(Activity.IDLE, 0, 0, 10);
 		assertEquals(0, firedOver(FaceFixtures.waiting(30), 30));
-		for (Step step : new Step[] {Step.WAIT, Step.WAIT_BRAZIER, Step.OUTSIDE})
+		for (Step step : new Step[] {Step.WAIT, Step.WAIT_BRAZIER, Step.UNREADABLE, Step.OUTSIDE})
 			for (int i = 0; i < 20; i++)
 				assertFalse(watch.update(idle, FaceFixtures.advice(step), false, 5));
 
@@ -171,5 +171,36 @@ public class IdleWatchTest
 			.build()));
 		assertTrue(watch.isStopped());
 		assertEquals(0, firedOver(idle, 20));
+	}
+
+	private boolean at(Step step, RoundSnapshot s, boolean interrupted)
+	{
+		return watch.update(s, FaceFixtures.advice(step), interrupted, 5);
+	}
+
+	/** The brazier going out ends the feeding: one sound then, one when it can be used again. */
+	@Test
+	public void waitingForTheBrazierBeginsAndEndsWithASound()
+	{
+		RoundSnapshot idle = doing(Activity.IDLE, 0, 9, 10);
+		assertFalse(at(Step.FEED, doing(Activity.FEEDING, 0, 9, 10), false));
+		assertFalse("out a tick before the message", at(Step.WAIT_BRAZIER, doing(Activity.FEEDING, 0, 9, 10), false));
+		assertTrue(at(Step.WAIT_BRAZIER, idle, true));
+		for (int i = 0; i < 20; i++)
+			assertFalse(at(Step.WAIT_BRAZIER, idle, false));
+
+		assertFalse(watch.isStopped());
+		assertTrue(at(Step.FEED, idle, false));
+		assertTrue(watch.isStopped());
+		assertFalse(at(Step.FEED, idle, false));
+	}
+
+	/** With fuel in the bag there is always a next click after lighting, so the sound comes sooner. */
+	@Test
+	public void lightingIsFollowedByAShortDelay()
+	{
+		at(Step.RELIGHT, doing(Activity.LIGHTING, 0, 9, 10), false);
+		assertFalse(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
+		assertTrue(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
 	}
 }

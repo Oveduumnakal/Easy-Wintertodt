@@ -67,12 +67,12 @@ class FloatModel
 	 * The card for a step with something to count, taken from the main card so the two always agree.
 	 *
 	 * @param card what the main card shows
-	 * @param step the step
+	 * @param advice what the player is being told to do
 	 * @return the card, or {@code null} when the step has nothing to count
 	 */
-	static FloatModel of(PanelModel card, Step step)
+	static FloatModel of(PanelModel card, Advice advice)
 	{
-		if (anchor(step) == null || card.getNumber().isEmpty())
+		if (anchor(advice) == null || card.getNumber().isEmpty())
 			return null;
 
 		return builder()
@@ -109,6 +109,45 @@ class FloatModel
 	}
 
 	/**
+	 * The card over a brazier that just went out, with the time left to start lighting it.
+	 *
+	 * @param millis the time left in milliseconds
+	 * @return the card, or {@code null} when the time is up
+	 */
+	static FloatModel relight(long millis)
+	{
+		if (millis <= 0)
+			return null;
+
+		long tenths = (millis + 99) / 100;
+		return builder()
+				.title("Relight +" + StepAdvisor.FIX_POINTS)
+				.number(tenths / 10 + "." + tenths % 10 + "s")
+				.tone(Tone.ACTION)
+				.icon(PanelIcon.TINDERBOX)
+				.ring(true)
+				.solid((double) millis / RelightWindow.MILLIS)
+				.build();
+	}
+
+	/**
+	 * Whether the time to relight is counted down. Warmth and a downed pyromancer come first, and a player already
+	 * lighting the brazier is in time.
+	 *
+	 * @param s        the tick
+	 * @param settings the settings
+	 * @param advice   what the player is being told to do
+	 * @return true to count down
+	 */
+	static boolean isRelightCounted(RoundSnapshot s, AdvisorSettings settings, Advice advice)
+	{
+		Step step = advice.getStep();
+		return (step == Step.RELIGHT || step == Step.CHOP || step == Step.BURN)
+				&& s.getActivity() != Activity.LIGHTING
+				&& StepAdvisor.canRelight(s, settings);
+	}
+
+	/**
 	 * The card over the reward cart.
 	 *
 	 * @param rewards the rewards owed
@@ -122,6 +161,21 @@ class FloatModel
 				.tone(rewards > 0 ? Tone.ACTION : Tone.NEUTRAL)
 				.icon(PanelIcon.REWARD)
 				.build();
+	}
+
+	/**
+	 * What the card for some advice floats over. Drinking is done where the player works, so its card takes the place
+	 * of the one for the bag.
+	 *
+	 * @param advice what the player is being told to do
+	 * @return the target, or {@code null} for no card
+	 */
+	static Target anchor(Advice advice)
+	{
+		if (advice.getStep() == Step.DRINK)
+			return advice.getBagStep() == null ? null : anchor(advice.getBagStep());
+
+		return anchor(advice.getStep());
 	}
 
 	/**

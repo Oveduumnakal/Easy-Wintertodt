@@ -46,7 +46,7 @@ final class GameText
 	 * The points on the points label.
 	 *
 	 * @param text the label's text, may be {@code null}
-	 * @return the last number in it, or -1 when there is none
+	 * @return the number in it, or -1 when there is none or more than one, as in "120 / 500"
 	 */
 	static int points(String text)
 	{
@@ -54,14 +54,14 @@ final class GameText
 			return -1;
 
 		Matcher matcher = NUMBER.matcher(plain(text));
-		String last = null;
-		while (matcher.find())
-			last = matcher.group();
-
-		if (last == null)
+		if (!matcher.find())
 			return -1;
 
-		String digits = last.replace(",", "");
+		String digits = matcher.group()
+				.replace(",", "");
+		if (matcher.find())
+			return -1;
+
 		return digits.length() > 7 ? -1 : Integer.parseInt(digits);
 	}
 

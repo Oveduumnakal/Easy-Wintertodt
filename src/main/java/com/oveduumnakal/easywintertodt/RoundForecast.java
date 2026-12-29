@@ -26,6 +26,7 @@ package com.oveduumnakal.easywintertodt;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Estimates the seconds left in a round from how fast the Wintertodt's energy falls. Fed one sample per game tick.
@@ -123,30 +124,38 @@ final class RoundForecast
 	}
 
 	/**
-	 * Returns how many more roots can still be chopped, fletched too if asked, and fed before the round ends, on top
-	 * of the fuel already held and never more than the free slots. With the seconds left unknown this is the free
-	 * slots.
+	 * Returns how many more roots can still be chopped and fed before the round ends, on top of the fuel already held
+	 * and never more than the free slots. With the seconds left unknown this is the free slots.
+	 *
+	 * @param s the tick's facts
+	 * @param fletches how many fletches a number of roots in the bag calls for
 	 */
-	static int rootsThatFit(RoundSnapshot s, boolean fletch)
+	static int rootsThatFit(RoundSnapshot s, IntUnaryOperator fletches)
 	{
 		int free = Math.max(0, s.getFreeSlots());
 		if (s.getSecondsLeft() < 0)
 			return free;
 
-		int held = Math.max(0, s.getRoots()) + Math.max(0, s.getKindling());
-		double budget = s.getSecondsLeft()
-				- Timings.walk(s.getBrazierDistance())
-				- Timings.feed(held)
-				- Timings.MARGIN;
-		double each = Timings.CHOP + Timings.FEED;
-		if (fletch)
+		int roots = Math.max(0, s.getRoots());
+		int held = roots + Math.max(0, s.getKindling());
+		double budget = s.getSecondsLeft() - loadTrip(s) - Timings.MARGIN;
+		for (int more = free; more > 0; more--)
 		{
-			each += s.isFletchingKnife() ? Timings.FLETCH_FAST : Timings.FLETCH_KNIFE;
-			budget -= Timings.fletch(FletchPlan.toFletch(s.getPoints(), s.getRoots(), s.getKindling()),
-					s.isFletchingKnife());
+			double work = more * Timings.CHOP
+					+ Timings.fletch(fletches.applyAsInt(roots + more), s.isFletchingKnife())
+					+ Timings.feed(held + more);
+			if (work <= budget)
+				return more;
 		}
 
-		return (int) Math.min(free, Math.max(0, Math.floor(budget / each)));
+		return 0;
+	}
+
+	/** Returns the time to get to the roots and from there to the brazier. */
+	static double loadTrip(RoundSnapshot s)
+	{
+		double back = Timings.walk(s.getBrazierDistance());
+		return s.getLoadDistance() < 0 ? back : Math.max(back, Timings.run(s.getLoadDistance()));
 	}
 
 	private boolean isStale()

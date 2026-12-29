@@ -125,6 +125,24 @@ final class GameDisplayHider extends Overlay
 		return hiding;
 	}
 
+	/**
+	 * How far to the right the game's own display reaches.
+	 *
+	 * @return its right edge on the screen, or 0 while it is hidden
+	 */
+	int rightEdge()
+	{
+		int right = 0;
+		for (int part : PARTS)
+		{
+			Widget widget = client.getWidget(part);
+			if (!hiding && widget != null && !widget.isHidden())
+				right = Math.max(right, widget.getBounds().x + widget.getBounds().width);
+		}
+
+		return right;
+	}
+
 	/** Stops hiding from the next frame on and forgets the display was ever read. */
 	void show()
 	{

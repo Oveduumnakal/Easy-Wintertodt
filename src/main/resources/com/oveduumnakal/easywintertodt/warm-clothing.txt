@@ -93,7 +93,10 @@ Obsidian cape (r)
 Accumulator max cape
 Ardougne max cape
 Assembler max cape
+Masori assembler max cape
 Mythical max cape
+Imbued ancient max cape
+Dizana's max cape
 Imbued Guthix max cape
 Imbued Saradomin max cape
 Imbued Zamorak max cape
@@ -140,9 +143,12 @@ Pyromancer garb
 Chicken wings
 Evil chicken wings
 Ugly halloween jumper
+Ugly halloween jumper (orange)
+Ugly halloween jumper (black)
 Christmas jumper
 Oldschool jumper
 Rainbow jumper
+Colourful jumper
 Icy jumper
 Beer belly sweater
 Jad jumper

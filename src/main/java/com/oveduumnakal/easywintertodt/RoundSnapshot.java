@@ -29,7 +29,8 @@ import lombok.Value;
 
 /**
  * One tick's facts, with no RuneLite types. An int said to be unknown at -1 holds -1 when it cannot be read; it is
- * never 0 for that reason. The builder does not apply that: every field left unset is 0, false or null.
+ * never 0 for that reason. The builder does not apply that: every field left unset is 0, false or
+ * null, save the ones with a default of their own.
  */
 @Value
 @Builder(toBuilder = true)
@@ -115,6 +116,10 @@ class RoundSnapshot
 
 	/** Tiles from the player to their brazier; -1 when unknown. */
 	int brazierDistance;
+
+	/** Tiles from the player to the roots and from there to the player's brazier; -1 when unknown. */
+	@Builder.Default
+	int loadDistance = -1;
 
 	/** The player's brazier is the nearest one and the player is not in the safe area. */
 	boolean inCorner;

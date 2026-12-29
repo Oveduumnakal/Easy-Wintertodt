@@ -33,6 +33,9 @@ enum AlertCause
 	/** A round began and there is nothing to warm up with. */
 	NO_POTION(Alert.DANGER, "Wintertodt: you have no potion"),
 
+	/** The points goal was just scored. */
+	GOAL_REACHED(Alert.GOAL, "Wintertodt: 500 points reached"),
+
 	/** The fletch count is reached, so feeding starts. */
 	FLETCHED_ENOUGH(Alert.STEP_DONE, "Wintertodt: fletched enough, feed the brazier"),
 

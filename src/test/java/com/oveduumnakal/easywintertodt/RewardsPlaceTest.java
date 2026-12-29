@@ -59,7 +59,8 @@ public class RewardsPlaceTest
 		check(LEFT, 0, null, 800 - PanelPainter.W, 800, 1);
 		check(LEFT, 0, OverlayPosition.TOP_RIGHT, 300, 800, 1);
 		check(LEFT, 0, OverlayPosition.CANVAS_TOP_RIGHT, 610, 800, 1);
-		check(RIGHT, 0, null, 0, PanelPainter.W, 1);
+		check(0, -ABOVE, null, 0, PanelPainter.W, 1);
+		check(0, -2 * ABOVE, OverlayPosition.TOP_CENTER, 60, 512, 2);
 	}
 
 	/** Overlays in the bottom corners stand side by side, so both sides of the card are taken. */

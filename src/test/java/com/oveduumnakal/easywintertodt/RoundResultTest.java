@@ -31,15 +31,18 @@ import static org.junit.Assert.assertEquals;
 /** The round result line. */
 public class RoundResultTest
 {
-	/** One percent for every five points past the goal. */
+	/** Two rewards at 500 points, one more for every further 500, and one percent for every five in between. */
 	@Test
 	public void lines()
 	{
-		assertEquals("612 points, +22% extra roll", RoundResult.line(612));
-		assertEquals("505 points, +1% extra roll", RoundResult.line(505));
-		assertEquals("504 points", RoundResult.line(504));
-		assertEquals("320 points", RoundResult.line(320));
-		assertEquals("0 points", RoundResult.line(0));
+		assertEquals("612 points, 2 rewards +22%", RoundResult.line(612));
+		assertEquals("505 points, 2 rewards +1%", RoundResult.line(505));
+		assertEquals("500 points, 2 rewards", RoundResult.line(500));
+		assertEquals("999 points, 2 rewards +99%", RoundResult.line(999));
+		assertEquals("1000 points, 3 rewards", RoundResult.line(1000));
+		assertEquals("1505 points, 4 rewards +1%", RoundResult.line(1505));
+		assertEquals("499 points, no reward", RoundResult.line(499));
+		assertEquals("0 points, no reward", RoundResult.line(0));
 		assertEquals("", RoundResult.line(-1));
 	}
 }

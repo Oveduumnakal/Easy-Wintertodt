@@ -91,10 +91,26 @@ public interface EasyWintertodtConfig extends Config
 	String soundsSection = "sounds";
 
 	@ConfigItem(
+		keyName = "goal",
+		name = "Goal",
+		description = "500, then burn: fletch just enough for 500 points, then burn plain roots.\n"
+				+ "Keep fletching: fletch every root for more points and rewards.\n"
+				+ "Never fletch: burn plain roots only. You do not need a knife.",
+		position = 0,
+		section = guidanceSection
+	)
+	default Goal goal()
+	{
+		return Goal.REWARD_THEN_BURN;
+	}
+
+	@ConfigItem(
 		keyName = "highlightNextStep",
 		name = "Highlight next step",
-		description = "Outline what to click next, in the arena and in your bag.",
-		position = 0,
+		description = "Outline what to click next, in the arena and in your bag.\n"
+				+ "An arrow points to it while it is out of view,\n"
+				+ "and the inventory tab is outlined while the bag is closed.",
+		position = 1,
 		section = guidanceSection
 	)
 	default boolean highlightNextStep()
@@ -105,8 +121,9 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "showPanel",
 		name = "Show panel",
-		description = "Show the card with the step, your points, warmth and the Wintertodt's energy.",
-		position = 1,
+		description = "Show the card with the step, your points, warmth and the Wintertodt's energy.\n"
+				+ "Hold Alt to move it, or drag its edge to resize it.",
+		position = 2,
 		section = guidanceSection
 	)
 	default boolean showPanel()
@@ -118,7 +135,7 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "glowSpeed",
 		name = "Glow speed",
 		description = "How fast the highlight glows. Low warmth glows faster. Solid does not glow.",
-		position = 2,
+		position = 3,
 		section = guidanceSection
 	)
 	default GlowSpeed glowSpeed()
@@ -130,13 +147,25 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "highlightColor",
 		name = "Highlight colour",
-		description = "Colour of the next-step outline. Heal stays blue and low warmth stays red.",
-		position = 3,
+		description = "Colour of the next-step outline. Heal stays blue, and low warmth has its own colour.",
+		position = 4,
 		section = guidanceSection
 	)
 	default Color highlightColor()
 	{
 		return new Color(255, 176, 64);
+	}
+
+	@ConfigItem(
+		keyName = "dangerColor",
+		name = "Danger colour",
+		description = "Colour of low warmth and of a missing potion, on the panel and in the arena.",
+		position = 5,
+		section = guidanceSection
+	)
+	default Color dangerColor()
+	{
+		return HighlightState.DANGER;
 	}
 
 	@Range(min = 1, max = 12)
@@ -146,7 +175,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Outline width",
 		description = "How thick the next-step outline is, in the arena and in your bag.\n"
 				+ "In the bag it stops at 6, so it does not cover the next item.",
-		position = 4,
+		position = 6,
 		section = guidanceSection
 	)
 	default int outlineWidth()
@@ -158,8 +187,9 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "floatingCount",
 		name = "Floating count",
 		description = "Show how many are left on a small card hovering over the roots or the brazier,\n"
-				+ "and count down the last 5 seconds before a round over your brazier.",
-		position = 5,
+				+ "and count down over your brazier: the last 5 seconds before a round,\n"
+				+ "and the 2.4 seconds you have to relight it for the points.",
+		position = 7,
 		section = guidanceSection
 	)
 	default boolean floatingCount()
@@ -172,7 +202,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Show rewards owed",
 		description = "Show the rewards you are owed over the reward cart in the camp,\n"
 				+ "and in a box next to the panel between rounds.",
-		position = 6,
+		position = 8,
 		section = guidanceSection
 	)
 	default boolean showRewards()
@@ -185,7 +215,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Show where to stand",
 		description = "Outline the tile where snowfall and a breaking brazier are least likely to hit you,\n"
 				+ "for what you are doing now.",
-		position = 7,
+		position = 9,
 		section = guidanceSection
 	)
 	default boolean showStandTile()
@@ -234,7 +264,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "dosesWanted",
 		name = "Doses wanted",
-		description = "Rejuvenation potion doses to carry into a round.",
+		description = "Rejuvenation potion doses to carry into a round. Fewer count as a missing supply.\n"
+				+ "0 never asks for a potion.",
 		position = 1,
 		section = suppliesSection
 	)
@@ -258,7 +289,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "brazierCues",
 		name = "Relight and repair",
-		description = "Suggest relighting or repairing your brazier.",
+		description = "Suggest relighting or repairing your brazier, and fetching the tool for it.\n"
+				+ "Off waits for someone else to do it.",
 		position = 0,
 		section = cuesSection
 	)
@@ -297,7 +329,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "soundLevel",
 		name = "Sounds",
-		description = "All plays every sound. Important only drops the idle sound. Off plays none.",
+		description = "All plays every sound. Important only drops the idle sound. Off plays none,\n"
+				+ "but the RuneLite notification below is still sent if you switched it on.",
 		position = 0,
 		section = soundsSection
 	)
@@ -334,12 +367,13 @@ public interface EasyWintertodtConfig extends Config
 		return 5;
 	}
 
-	@Range(min = 2, max = 20)
+	@Range(min = 4, max = 20)
 	@Units(Units.TICKS)
 	@ConfigItem(
 		keyName = "idleTicks",
 		name = "Idle delay",
-		description = "Game ticks of doing nothing before the idle sound. Interrupted actions sound at once.",
+		description = "Game ticks of doing nothing before the idle sound. A tick is 0.6 seconds.\n"
+				+ "Interrupted actions sound at once.",
 		position = 3,
 		section = soundsSection
 	)
@@ -351,7 +385,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "notification",
 		name = "RuneLite notification",
-		description = "Also send a RuneLite notification with each sound, for a screen flash or pop-up.",
+		description = "Also send a RuneLite notification for each cue, for a screen flash or pop-up.\n"
+				+ "It follows the sound choice above, but is still sent when sounds are Off.",
 		position = 4,
 		section = soundsSection
 	)

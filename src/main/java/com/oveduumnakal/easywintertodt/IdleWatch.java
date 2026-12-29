@@ -36,6 +36,9 @@ import java.util.Arrays;
  */
 final class IdleWatch
 {
+	/** Quiet ticks that count as a stop after lighting or fixing a brazier with something to feed it. */
+	private static final int FIXED_TICKS = 2;
+
 	private int[] bag;
 
 	private Activity work = Activity.IDLE;
@@ -45,6 +48,9 @@ final class IdleWatch
 	private int quietTicks;
 
 	private boolean stopped;
+
+	/** The last tick was spent waiting for the brazier. */
+	private boolean waited;
 
 	/**
 	 * Takes one tick's facts.
@@ -67,6 +73,19 @@ final class IdleWatch
 			return false;
 
 		Activity now = s.getActivity() == null ? Activity.IDLE : s.getActivity();
+		if (a.getStep() == Step.WAIT_BRAZIER)
+			return waitForBrazier(now, interrupted);
+
+		if (waited)
+		{
+			waited = false;
+			if (now == Activity.IDLE)
+			{
+				stopped = true;
+				return true;
+			}
+		}
+
 		int[] previous = bag;
 		bag = new int[] {s.getRoots(), s.getKindling(), s.getFreeSlots(), s.getDoses(), s.getUnfinishedPotions(),
 			s.getHerbs()};
@@ -95,7 +114,9 @@ final class IdleWatch
 			}
 
 			quietTicks++;
-			if (quietTicks < Math.max(1, idleTicks))
+			boolean afterFixing = (work == Activity.LIGHTING || work == Activity.REPAIRING)
+				&& s.getRoots() + s.getKindling() > 0;
+			if (quietTicks < Math.max(1, afterFixing ? Math.min(FIXED_TICKS, idleTicks) : idleTicks))
 				return false;
 		}
 
@@ -119,6 +140,22 @@ final class IdleWatch
 		lingering = Activity.IDLE;
 		quietTicks = 0;
 		stopped = false;
+		waited = false;
+	}
+
+	/**
+	 * Waiting for the brazier is no stop, but the player is told when it is what ended their work. The end of the wait
+	 * counts as a stop at once.
+	 */
+	private boolean waitForBrazier(Activity now, boolean interrupted)
+	{
+		Activity before = isWork(now) ? now : work;
+		boolean cut = interrupted && (before == Activity.FEEDING || before == Activity.FLETCHING);
+		reset();
+		waited = true;
+		work = cut || now == Activity.MOVING ? Activity.IDLE : before;
+
+		return cut;
 	}
 
 	private void resume(Activity now, boolean bagChanged)
@@ -158,6 +195,7 @@ final class IdleWatch
 	private static boolean excluded(RoundSnapshot s, Advice a)
 	{
 		return s.getPhase() == RoundPhase.OUTSIDE || s.getPhase() == RoundPhase.WAITING || a.getStep() == Step.OUTSIDE
-			|| a.getStep() == Step.WAIT || a.getStep() == Step.WAIT_BRAZIER;
+			|| a.getStep() == Step.UNREADABLE
+			|| a.getStep() == Step.WAIT;
 	}
 }

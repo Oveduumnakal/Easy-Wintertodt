@@ -231,6 +231,12 @@ final class ArenaTracker
 		return target == Target.BAG_MIX ? brewma : null;
 	}
 
+	/** Where the player's brazier is, or {@code null} while none is chosen. */
+	WorldPoint myBrazierPoint()
+	{
+		return choice.point();
+	}
+
 	/** The state of the player's brazier. */
 	BrazierState myBrazierState()
 	{
@@ -257,19 +263,6 @@ final class ArenaTracker
 		return lit;
 	}
 
-	/** Whether a brazier other than the player's is burning. */
-	boolean isOtherBrazierLit()
-	{
-		for (Map.Entry<WorldPoint, GameObject> entry : braziers.entrySet())
-		{
-			if (!entry.getKey().equals(choice.point())
-					&& entry.getValue().getId() == WintertodtIds.BRAZIER_LIT)
-				return true;
-		}
-
-		return false;
-	}
-
 	/** Tiles from the player to the edge of their brazier; -1 when there is no brazier. */
 	int brazierDistance()
 	{
@@ -280,6 +273,18 @@ final class ArenaTracker
 		GameObject mine = mine();
 		int half = mine == null ? 0 : (mine.sizeX() - 1) / 2;
 		return Math.max(0, player.distanceTo2D(point) - half);
+	}
+
+	/** Tiles from the player to the roots and from there to their brazier; -1 when either is missing. */
+	int loadDistance()
+	{
+		WorldPoint point = choice.point();
+		TileObject load = objects.get(Target.ROOTS);
+		if (point == null || player == null || load == null)
+			return -1;
+
+		WorldPoint spot = load.getWorldLocation();
+		return player.distanceTo2D(spot) + spot.distanceTo2D(point);
 	}
 
 	/** Whether the player's brazier is the nearest one and the player is not in the safe area. */
@@ -443,13 +448,14 @@ final class ArenaTracker
 		put(Target.MY_BRAZIER, mine());
 		put(Target.LIT_BRAZIER, nearestWithId(braziers.values(), WintertodtIds.BRAZIER_LIT, player));
 		put(Target.ROOTS, nearestWithId(roots, WintertodtIds.ROOTS, from));
-		put(Target.HERB_ROOTS, nearestWithId(herbRoots, WintertodtIds.HERB_ROOTS, player));
 		put(Target.CRATE_AXE, nearestWithId(crates, WintertodtIds.CRATE_AXE, player));
 		put(Target.CRATE_KNIFE, nearestWithId(crates, WintertodtIds.CRATE_KNIFE, player));
 		put(Target.CRATE_HAMMER, nearestWithId(crates, WintertodtIds.CRATE_HAMMER, player));
 		put(Target.CRATE_TINDERBOX, nearestWithId(crates, WintertodtIds.CRATE_TINDERBOX, player));
 		put(Target.CRATE_POTION, nearestWithId(crates, WintertodtIds.CRATE_POTION, player));
-		put(Target.DOORS, nearest(doors, player));
+		TileObject potions = objects.get(Target.CRATE_POTION);
+		put(Target.HERB_ROOTS, nearestWithId(herbRoots, WintertodtIds.HERB_ROOTS,
+				potions == null ? player : potions.getWorldLocation()));
 
 		for (NPC npc : people)
 		{

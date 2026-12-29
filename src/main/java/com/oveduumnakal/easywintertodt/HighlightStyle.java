@@ -35,6 +35,11 @@ final class HighlightStyle
 	/** The shortest glow used when hurrying, so it never turns into a fast flash. */
 	static final int MIN_URGENT_PERIOD = 500;
 
+	/** How far the dark rim reaches past an outline, in pixels. */
+	static final int RIM = 2;
+
+	private static final int RIM_ALPHA = 170;
+
 	private HighlightStyle()
 	{
 	}
@@ -72,6 +77,17 @@ final class HighlightStyle
 			return period;
 
 		return Math.max(MIN_URGENT_PERIOD, period / 2);
+	}
+
+	/**
+	 * The dark rim around an outline, without which bright colours are lost on the snow.
+	 *
+	 * @param color the outline's colour, whose strength the rim follows
+	 * @return the rim's colour
+	 */
+	static Color rim(Color color)
+	{
+		return new Color(12, 14, 18, RIM_ALPHA * color.getAlpha() / 255);
 	}
 
 	/**

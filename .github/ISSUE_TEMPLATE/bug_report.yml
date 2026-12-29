@@ -118,7 +118,7 @@ body:
     id: screenshots
     attributes:
       label: Screenshots
-      description: If applicable, add screenshots of the panel, chart, or config.
+      description: If applicable, add screenshots of the panel, the arena, or your settings.
 
   - type: textarea
     id: context

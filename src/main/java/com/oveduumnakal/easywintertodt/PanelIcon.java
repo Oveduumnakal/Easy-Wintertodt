@@ -25,62 +25,78 @@
 package com.oveduumnakal.easywintertodt;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
+import javax.imageio.ImageIO;
 
-import net.runelite.api.gameval.ItemID;
-import net.runelite.client.game.ItemManager;
+import lombok.extern.slf4j.Slf4j;
 
-/** An item picture on one of the cards. */
+/** The pictures on the panel and the floating cards, drawn for this plugin after the game's items. */
+@Slf4j
 enum PanelIcon
 {
 	/** No picture. */
-	NONE(-1),
+	NONE,
 
-	/** A bruma root. */
-	ROOT(ItemID.WINT_BRUMA_ROOT),
+	/** Bruma roots. */
+	ROOT,
 
 	/** Bruma kindling. */
-	KINDLING(ItemID.WINT_BRUMA_KINDLING),
+	KINDLING,
 
 	/** A rejuvenation potion. */
-	POTION(ItemID.WINT_POTION4),
+	POTION,
 
 	/** Food. */
-	FOOD(ItemID.SHARK),
+	FOOD,
 
 	/** A knife. */
-	KNIFE(ItemID.KNIFE),
+	KNIFE,
 
 	/** An axe. */
-	AXE(ItemID.BRONZE_AXE),
+	AXE,
 
 	/** A hammer. */
-	HAMMER(ItemID.HAMMER),
+	HAMMER,
 
 	/** A tinderbox. */
-	TINDERBOX(ItemID.TINDERBOX),
+	TINDERBOX,
 
 	/** A supply crate, for the rewards owed. */
-	REWARD(ItemID.WINT_REWARD_BOX);
+	REWARD;
 
-	private final int itemId;
-
-	PanelIcon(int itemId)
-	{
-		this.itemId = itemId;
-	}
-
-	/** Every picture there is. They fill in by themselves once the game has loaded them. */
-	static Map<PanelIcon, BufferedImage> pictures(ItemManager itemManager)
+	/** Reads every picture there is. One that cannot be read is left out, and nothing is drawn in its place. */
+	static Map<PanelIcon, BufferedImage> pictures()
 	{
 		Map<PanelIcon, BufferedImage> pictures = new EnumMap<>(PanelIcon.class);
 		for (PanelIcon icon : values())
 		{
-			if (icon.itemId >= 0)
-				pictures.put(icon, itemManager.getImage(icon.itemId));
+			String name = icon.name().toLowerCase(Locale.ROOT);
+			BufferedImage picture = icon == NONE ? null : read("icons/" + name + ".png");
+			if (picture != null)
+				pictures.put(icon, picture);
 		}
 
 		return pictures;
+	}
+
+	private static BufferedImage read(String resource)
+	{
+		try (InputStream in = PanelIcon.class.getResourceAsStream(resource))
+		{
+			if (in != null)
+				return ImageIO.read(in);
+
+			log.debug("Missing picture {}", resource);
+		}
+		catch (IOException e)
+		{
+			log.debug("Could not read picture {}", resource, e);
+		}
+
+		return null;
 	}
 }

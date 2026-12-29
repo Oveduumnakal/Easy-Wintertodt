@@ -84,12 +84,34 @@ public class BrazierChoiceTest
 	}
 
 	@Test
-	public void lastRoundsBrazierIsKept()
+	public void lastRoundsBrazierIsKeptWhileAwayFromAnother()
+	{
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, false);
+		choice.update(new WorldPoint(1629, 3990, 0), BOTH, Activity.IDLE, true);
+
+		assertEquals(WEST, choice.point());
+	}
+
+	@Test
+	public void aStartBesideAnotherBrazierSwitches()
 	{
 		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
 		choice.update(BY_EAST, BOTH, Activity.IDLE, true);
 
+		assertEquals(EAST, choice.point());
+	}
+
+	@Test
+	public void choppingInAnotherCornerSwitches()
+	{
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
 		assertEquals(WEST, choice.point());
+
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		assertEquals(EAST, choice.point());
 	}
 
 	@Test

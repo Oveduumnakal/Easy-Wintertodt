@@ -1,0 +1,623 @@
+/*
+ * Copyright (c) 2026, Oveduumnakal
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the documentation
+ *    and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ * ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+ * SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+package com.oveduumnakal.easywintertodt;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ScheduledExecutorService;
+
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.GameObject;
+import net.runelite.api.GameState;
+import net.runelite.api.IndexedObjectSet;
+import net.runelite.api.Item;
+import net.runelite.api.ItemComposition;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.NPC;
+import net.runelite.api.Player;
+import net.runelite.api.Scene;
+import net.runelite.api.Tile;
+import net.runelite.api.WorldView;
+import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.AnimationChanged;
+import net.runelite.api.events.BeforeRender;
+import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.ClientTick;
+import net.runelite.api.events.GameObjectSpawned;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.AnimationID;
+import net.runelite.api.gameval.InterfaceID;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
+import net.runelite.client.Notifier;
+import net.runelite.client.audio.AudioPlayer;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.callback.RenderCallback;
+import net.runelite.client.callback.RenderCallbackManager;
+import net.runelite.client.config.RuneLiteConfig;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.plugins.itemstats.ItemStatChanges;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/** The real plugin with a make-believe game: that every part is connected to the next. */
+public class WholePluginTest
+{
+	private static final WorldPoint ARENA = new WorldPoint(1622, 3996, 0);
+	private static final int DISPLAY = InterfaceID.WintStatus.WARMTH;
+
+	private final Client client = mock(Client.class);
+	private final EventBus bus = new EventBus();
+	private final Map<Integer, String> texts = new HashMap<>();
+	private final Map<Integer, Boolean> hidden = new HashMap<>();
+	private final Map<Integer, Integer> varbits = new HashMap<>();
+	private final Map<Integer, Integer> sprites = new HashMap<>();
+	private final Map<Integer, Widget> widgets = new HashMap<>();
+	private final List<Item> bag = new ArrayList<>();
+	private final List<Overlay> overlays = new ArrayList<>();
+	private final List<RenderCallback> callbacks = new ArrayList<>();
+	private final List<Runnable> later = new ArrayList<>();
+	private final EasyWintertodtPlugin plugin = new EasyWintertodtPlugin();
+
+	private Injector injector;
+	private WorldPoint at = ARENA;
+	private int tick = 100;
+	private int sounds;
+	private boolean broken;
+	private boolean healCue = true;
+	private boolean brazierCues = true;
+
+	private final EasyWintertodtConfig config = new EasyWintertodtConfig()
+	{
+		@Override
+		public boolean hidePlayers()
+		{
+			return true;
+		}
+
+		@Override
+		public boolean healCue()
+		{
+			return healCue;
+		}
+
+		@Override
+		public boolean brazierCues()
+		{
+			return brazierCues;
+		}
+	};
+
+	@Before
+	public void start() throws Exception
+	{
+		game();
+		injector = Guice.createInjector(new Fakes());
+		injector.injectMembers(plugin);
+		plugin.startUp();
+		bus.register(plugin);
+		runLater();
+	}
+
+	@After
+	public void stop() throws Exception
+	{
+		bus.unregister(plugin);
+		plugin.shutDown();
+		runLater();
+	}
+
+	/** The parts of RuneLite the plugin asks for. */
+	private final class Fakes extends AbstractModule
+	{
+		@Override
+		protected void configure()
+		{
+			ClientThread thread = mock(ClientThread.class);
+			doAnswer(call -> later.add(call.getArgument(0))).when(thread)
+					.invokeLater(any(Runnable.class));
+			OverlayManager manager = mock(OverlayManager.class);
+			when(manager.add(any())).thenAnswer(call -> overlays.add(call.getArgument(0)));
+			when(manager.remove(any())).thenAnswer(call -> overlays.remove(call.<Overlay>getArgument(0)));
+			RenderCallbackManager drawing = mock(RenderCallbackManager.class);
+			doAnswer(call -> callbacks.add(call.getArgument(0))).when(drawing)
+					.register(any());
+			doAnswer(call -> callbacks.remove(call.<RenderCallback>getArgument(0))).when(drawing)
+					.unregister(any());
+			ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
+			doAnswer(call -> ++sounds).when(executor)
+					.execute(any());
+
+			bind(Client.class).toInstance(client);
+			bind(EasyWintertodtConfig.class).toInstance(config);
+			bind(RuneLiteConfig.class).toInstance(mock(RuneLiteConfig.class));
+			bind(ClientThread.class).toInstance(thread);
+			bind(OverlayManager.class).toInstance(manager);
+			bind(RenderCallbackManager.class).toInstance(drawing);
+			bind(ItemManager.class).toInstance(mock(ItemManager.class));
+			bind(AudioPlayer.class).toInstance(mock(AudioPlayer.class));
+			bind(ScheduledExecutorService.class).toInstance(executor);
+			bind(Notifier.class).toInstance(mock(Notifier.class));
+			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
+			bind(ModelOutlineRenderer.class).toInstance(mock(ModelOutlineRenderer.class));
+			bind(EventBus.class).toInstance(bus);
+		}
+	}
+
+	private void game()
+	{
+		Player player = mock(Player.class);
+		when(player.getWorldLocation()).thenAnswer(call -> at);
+		when(player.getAnimation()).thenReturn(-1);
+		ItemContainer container = mock(ItemContainer.class);
+		when(container.getItems()).thenAnswer(call -> bag.toArray(new Item[0]));
+		ItemComposition item = mock(ItemComposition.class);
+		when(item.getName()).thenReturn("Thing");
+		when(item.getInventoryActions()).thenReturn(new String[5]);
+		Scene scene = mock(Scene.class);
+		when(scene.getTiles()).thenReturn(new Tile[0][][]);
+		@SuppressWarnings("unchecked")
+		IndexedObjectSet<NPC> people = mock(IndexedObjectSet.class);
+		when(people.iterator()).thenAnswer(call -> Collections.emptyIterator());
+		WorldView view = mock(WorldView.class);
+		when(view.getScene()).thenReturn(scene);
+		when(view.npcs()).thenAnswer(call -> people);
+
+		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getTickCount()).thenAnswer(call -> tick);
+		when(client.getLocalPlayer()).thenReturn(player);
+		when(client.getTopLevelWorldView()).thenReturn(view);
+		when(client.getRealSkillLevel(any())).thenReturn(82);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(container);
+		when(client.getItemDefinition(anyInt())).thenReturn(item);
+		when(client.getWidget(anyInt())).thenAnswer(call -> widget(call.getArgument(0)));
+		when(client.getVarbitValue(anyInt())).thenAnswer(call -> varbit(call.getArgument(0)));
+	}
+
+	private int varbit(int id)
+	{
+		if (broken)
+			throw new IllegalStateException("broken on purpose");
+
+		return varbits.getOrDefault(id, 0);
+	}
+
+	private Widget widget(int id)
+	{
+		Widget known = widgets.get(id);
+		if (known != null)
+			return known;
+
+		Widget widget = mock(Widget.class);
+		widgets.put(id, widget);
+		when(widget.getText()).thenAnswer(call -> texts.get(id));
+		when(widget.getSpriteId()).thenAnswer(call -> sprites.getOrDefault(id, -1));
+		when(widget.isSelfHidden()).thenAnswer(call -> hidden.getOrDefault(id, false));
+		when(widget.setHidden(anyBoolean())).thenAnswer(call ->
+		{
+			hidden.put(id, call.getArgument(0));
+			return widget;
+		});
+
+		return widget;
+	}
+
+	private void runLater()
+	{
+		List<Runnable> now = new ArrayList<>(later);
+		later.clear();
+		now.forEach(Runnable::run);
+	}
+
+	private void ticks(int count)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			tick++;
+			bus.post(new GameTick());
+		}
+	}
+
+	private void carry(int roots, int kindling, int... others)
+	{
+		bag.clear();
+		for (int id : others)
+			bag.add(new Item(id, 1));
+
+		for (int i = 0; i < roots; i++)
+			bag.add(new Item(ItemID.WINT_BRUMA_ROOT, 1));
+
+		for (int i = 0; i < kindling; i++)
+			bag.add(new Item(ItemID.WINT_BRUMA_KINDLING, 1));
+
+		while (bag.size() < 28)
+			bag.add(new Item(-1, 0));
+	}
+
+	private void tools(int roots, int kindling)
+	{
+		carry(roots, kindling, ItemID.KNIFE, ItemID.DRAGON_AXE, ItemID.TINDERBOX, ItemID.HAMMER, ItemID.WINT_POTION4);
+	}
+
+	private void lobby()
+	{
+		varbits.put(VarbitID.WINT_TRANSMIT_RESPAWNDELAY, 20);
+		varbits.put(VarbitID.WINT_WARMTH, 900);
+		texts.put(InterfaceID.WintStatus.ENERGY_TITLE, "The Wintertodt returns in: 0:12");
+		texts.put(InterfaceID.WintStatus.POINTS, "Points<br>0");
+		tools(0, 0);
+		ticks(3);
+	}
+
+	private void round(int energy, int points)
+	{
+		varbits.put(VarbitID.WINT_TRANSMIT_RESPAWNDELAY, 0);
+		texts.put(InterfaceID.WintStatus.ENERGY_TITLE, "Wintertodt's Energy: " + energy + "%");
+		texts.put(InterfaceID.WintStatus.POINTS, "Points<br>" + points);
+	}
+
+	private void state(GameState state)
+	{
+		GameStateChanged event = new GameStateChanged();
+		event.setGameState(state);
+		bus.post(event);
+	}
+
+	private PanelModel panel()
+	{
+		return injector.getInstance(StepPanel.class)
+				.getModel();
+	}
+
+	private boolean isDisplayHidden()
+	{
+		bus.post(new BeforeRender());
+		boolean gone = hidden.getOrDefault(DISPLAY, false);
+		bus.post(new ClientTick());
+		assertFalse("not given back after the frame", hidden.getOrDefault(DISPLAY, false));
+
+		return gone;
+	}
+
+	private boolean areOthersDrawn()
+	{
+		return injector.getInstance(PlayerHider.class)
+				.addEntity(mock(Player.class), false);
+	}
+
+	@Test
+	public void aRoundFromTheLobbyToTheLastLoad()
+	{
+		lobby();
+		assertTrue(panel().isLobby());
+		assertEquals("Ready", panel().getTitle());
+		assertEquals(90, panel().getWarmth());
+		assertEquals(12, panel().getCountdown());
+		assertEquals(4, panel().getDoses());
+
+		round(90, 200);
+		tools(23, 0);
+		ticks(2);
+		assertFalse(panel().isLobby());
+		assertEquals("Fletch", panel().getTitle());
+		assertEquals("5 left", panel().getNumber());
+		assertEquals("200 / 500", panel().getLine());
+		assertEquals(90, panel().getEnergy());
+		assertTrue(isDisplayHidden());
+		assertFalse(areOthersDrawn());
+
+		tools(0, 23);
+		ticks(2);
+		assertEquals("Feed", panel().getTitle());
+		assertEquals("23 left", panel().getNumber());
+	}
+
+	@Test
+	public void lowWarmthSoundsAndTurnsThePanelRed()
+	{
+		lobby();
+		round(90, 200);
+		tools(23, 0);
+		ticks(2);
+		int before = sounds;
+		varbits.put(VarbitID.WINT_WARMTH, 100);
+		ticks(1);
+
+		assertEquals("Drink potion", panel().getTitle());
+		assertEquals(Tone.DANGER, panel().getTone());
+		assertEquals(before + 1, sounds);
+	}
+
+	/** Old advice is worse than none, so an error clears the screen and gives the game's display back. */
+	@Test
+	public void anErrorClearsTheScreen()
+	{
+		lobby();
+		round(90, 200);
+		ticks(2);
+		broken = true;
+		ticks(3);
+
+		assertNull(panel());
+		assertFalse(isDisplayHidden());
+		assertTrue(areOthersDrawn());
+		assertTrue(injector.getInstance(HighlightState.class)
+				.targets()
+				.isEmpty());
+
+		broken = false;
+		ticks(1);
+		assertEquals("Chop", panel().getTitle());
+	}
+
+	@Test
+	public void unreadableTextsAreSaidAndTheGamesDisplayComesBack()
+	{
+		lobby();
+		round(90, 200);
+		tools(23, 0);
+		ticks(2);
+		texts.put(InterfaceID.WintStatus.POINTS, "Points<br>200 / 500");
+		ticks(10);
+
+		assertEquals("Can't read round", panel().getTitle());
+		assertFalse(isDisplayHidden());
+		assertTrue(injector.getInstance(HighlightState.class)
+				.targets()
+				.isEmpty());
+	}
+
+	/** Logging in inside the arena: the display stays empty for several seconds, which is no fault. */
+	@Test
+	public void anEmptyDisplayAfterLoggingInIsNotAFault()
+	{
+		varbits.put(VarbitID.WINT_WARMTH, 1000);
+		tools(0, 0);
+		ticks(13);
+		assertNull(panel());
+
+		round(59, 0);
+		ticks(1);
+		assertEquals("Chop", panel().getTitle());
+
+		state(GameState.HOPPING);
+		texts.clear();
+		ticks(40);
+		assertEquals("Can't read round", panel().getTitle());
+	}
+
+	@Test
+	public void leavingAndHoppingForgetTheRound()
+	{
+		lobby();
+		round(90, 200);
+		ticks(2);
+		at = new WorldPoint(3200, 3200, 0);
+		ticks(1);
+		assertNull(panel());
+		assertTrue(areOthersDrawn());
+
+		at = ARENA;
+		ticks(2);
+		assertEquals("Chop", panel().getTitle());
+		state(GameState.HOPPING);
+		assertNull(panel());
+	}
+
+	@Test
+	public void switchingOffLeavesNothingBehind() throws Exception
+	{
+		lobby();
+		round(90, 200);
+		ticks(2);
+		assertEquals(8, overlays.size());
+		assertEquals(1, callbacks.size());
+		bus.post(new BeforeRender());
+		assertTrue(hidden.get(DISPLAY));
+
+		stop();
+		assertFalse(hidden.get(DISPLAY));
+		assertTrue(overlays.isEmpty());
+		assertTrue(callbacks.isEmpty());
+		assertNull(panel());
+
+		plugin.startUp();
+		bus.register(plugin);
+		runLater();
+		ticks(1);
+		assertEquals("Chop", panel().getTitle());
+	}
+
+	/** Only the game's own messages count, not what players say. */
+	@Test
+	public void publicChatInterruptsNothing()
+	{
+		lobby();
+		round(90, 200);
+		tools(20, 3);
+		ticks(1);
+		say(ChatMessageType.GAMEMESSAGE, WintertodtIds.CHAT_FLETCH);
+		ticks(1);
+		int before = sounds;
+		say(ChatMessageType.PUBLICCHAT, WintertodtIds.CHAT_COLD);
+		ticks(1);
+		assertEquals(before, sounds);
+
+		say(ChatMessageType.GAMEMESSAGE, WintertodtIds.CHAT_COLD);
+		ticks(1);
+		assertEquals(before + 1, sounds);
+	}
+
+	private void spawnUnlitBrazier()
+	{
+		spawnBrazier(WintertodtIds.BRAZIER_UNLIT);
+	}
+
+	private void spawnBrazier(int id)
+	{
+		GameObject brazier = mock(GameObject.class);
+		when(brazier.getId()).thenReturn(id);
+		when(brazier.getWorldLocation()).thenReturn(new WorldPoint(1621, 3998, 0));
+		when(brazier.sizeX()).thenReturn(3);
+		GameObjectSpawned event = new GameObjectSpawned();
+		event.setGameObject(brazier);
+		bus.post(event);
+	}
+
+	@Test
+	public void aBrazierGoingOutStartsTheCountdown()
+	{
+		lobby();
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		round(90, 200);
+		ticks(2);
+		RelightWindow window = injector.getInstance(RelightWindow.class);
+		assertEquals(0, window.left(System.currentTimeMillis()));
+
+		spawnUnlitBrazier();
+		ticks(1);
+		assertTrue(window.left(System.currentTimeMillis()) > 1000);
+
+		state(GameState.HOPPING);
+		assertEquals(0, window.left(System.currentTimeMillis()));
+	}
+
+	@Test
+	public void eachCueHasItsOwnSetting()
+	{
+		healCue = false;
+		lobby();
+		spawnUnlitBrazier();
+		round(90, 525);
+		tools(23, 0);
+		ticks(2);
+		assertEquals("Relight brazier", panel().getTitle());
+
+		brazierCues = false;
+		healCue = true;
+		ticks(1);
+		assertEquals("Wait for brazier", panel().getTitle());
+	}
+
+	/** The braziers too far away to be in the scene are read from the game's display. */
+	@Test
+	public void distantBraziersComeFromTheDisplay()
+	{
+		for (int part : new int[] {InterfaceID.WintStatus.BRAZIER2, InterfaceID.WintStatus.BRAZIER4})
+			sprites.put(part, WintertodtIds.SPRITE_LIT);
+
+		lobby();
+		spawnUnlitBrazier();
+		brazierCues = false;
+		round(90, 525);
+		tools(23, 0);
+		ticks(12);
+		assertEquals("Use lit brazier", panel().getTitle());
+	}
+
+	private void animate(Player who, int animation)
+	{
+		when(who.getAnimation()).thenReturn(animation);
+		AnimationChanged event = new AnimationChanged();
+		event.setActor(who);
+		bus.post(event);
+	}
+
+	/** Points come a tick after the item is fed, which must not call for one more fletch. */
+	@Test
+	public void pointsOnTheirWayAreCounted()
+	{
+		lobby();
+		round(90, 450);
+		tools(0, 2);
+		animate(client.getLocalPlayer(), AnimationID.HUMAN_PICKUPTABLE);
+		ticks(1);
+		tools(0, 1);
+		ticks(1);
+		assertEquals("475 / 500", panel().getLine());
+	}
+
+	@Test
+	public void onlyThePlayersOwnAnimationsCount()
+	{
+		lobby();
+		round(90, 100);
+		tools(0, 9);
+		animate(mock(Player.class), AnimationID.HUMAN_PICKUPTABLE);
+		ticks(1);
+		int before = sounds;
+		say(ChatMessageType.GAMEMESSAGE, WintertodtIds.CHAT_COLD);
+		ticks(1);
+		assertEquals(before, sounds);
+	}
+
+	/** What the game hides itself stays hidden. */
+	@Test
+	public void aPartTheGameHidIsLeftAlone()
+	{
+		lobby();
+		round(90, 200);
+		ticks(2);
+		hidden.put(InterfaceID.WintStatus.ENERGY, true);
+		bus.post(new BeforeRender());
+		bus.post(new ClientTick());
+		assertTrue(hidden.get(InterfaceID.WintStatus.ENERGY));
+	}
+
+	private void say(ChatMessageType type, String text)
+	{
+		ChatMessage message = new ChatMessage();
+		message.setType(type);
+		message.setMessage(text);
+		bus.post(message);
+	}
+}

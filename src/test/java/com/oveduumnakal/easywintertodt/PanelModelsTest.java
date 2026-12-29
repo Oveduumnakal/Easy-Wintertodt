@@ -66,10 +66,10 @@ public class PanelModelsTest
 	}
 
 	@Test
-	public void theGoalTurnsTheLineIntoThePointsAlone()
+	public void theGoalTurnsTheLineIntoPointsAndRewards()
 	{
 		PanelModel m = of(points(545), FaceFixtures.advice(Step.BURN));
-		assertEquals("545", m.getLine());
+		assertEquals("545 \u00b7 2 rewards +9%", m.getLine());
 		assertTrue(m.isSecured());
 		assertEquals(1, m.getSolid(), 0);
 		assertEquals(1, m.getFaint(), 0);
@@ -80,9 +80,23 @@ public class PanelModelsTest
 	{
 		Advice advice = FaceFixtures.advice(Step.HEAL)
 			.toBuilder()
-			.hint("40 short: heal +75")
+			.hint("460 / 500, 40 short")
 			.build();
-		assertEquals("40 short: heal +75", of(points(460), advice).getLine());
+		assertEquals("460 / 500, 40 short", of(points(460), advice).getLine());
+	}
+
+	/** The time left is only shown once measured, to the nearest 5 seconds. */
+	@Test
+	public void theTimeLeftIsRounded()
+	{
+		RoundSnapshot s = points(100).toBuilder()
+			.secondsLeft(43)
+			.forecastMeasured(true)
+			.build();
+		assertEquals(45, of(s, FaceFixtures.advice(Step.FEED)).getSecondsLeft());
+		assertEquals(-1, of(s.toBuilder()
+			.forecastMeasured(false)
+			.build(), FaceFixtures.advice(Step.FEED)).getSecondsLeft());
 	}
 
 	@Test
