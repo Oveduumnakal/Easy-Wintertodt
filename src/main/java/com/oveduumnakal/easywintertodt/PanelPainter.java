@@ -593,6 +593,14 @@ final class PanelPainter
 
 		double lineRoom = numberUp ? room : room - numberRoom;
 		Font lineFont = fit(line, regular, 11f, 8.5f, lineRoom);
+		if (m.getResult()
+			.isEmpty() && !m.getShortLine()
+			.isEmpty() && width(line, lineFont) > lineRoom)
+		{
+			line = m.getShortLine();
+			lineFont = fit(line, regular, 11f, 8.5f, lineRoom);
+		}
+
 		Color lineColor = m.isSecured() ? GREEN : SUB;
 		text(g, clip(line, lineFont, lineRoom), TEXT_LEFT, 38, lineFont, lineColor);
 		textRight(g, number, numberUp ? TEXT_LEFT + top : RIGHT, numberUp ? 22 : 38, numberFont, color(m.getTone()));

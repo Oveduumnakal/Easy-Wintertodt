@@ -43,6 +43,10 @@ class PanelModel
 	@Builder.Default
 	String line = "";
 
+	/** Shown in place of the line where that one does not fit; empty when the line has no shorter form. */
+	@Builder.Default
+	String shortLine = "";
+
 	/** The short text at the right; empty when there is none. */
 	@Builder.Default
 	String number = "";
