@@ -212,7 +212,7 @@ final class StepAdvisor
 
 		if (settings.isHealCue() && (s.isInCorner() || healTrip) && s.isMyPyromancerDown() && s.getDoses() > 0)
 			return card(Step.HEAL, "Heal pyromancer", "+" + HEAL_POINTS, Tone.HEAL, PanelIcon.POTION,
-					EnumSet.of(Target.PYROMANCER));
+					EnumSet.of(s.isMyPyromancerUnseen() ? Target.MY_BRAZIER : Target.PYROMANCER));
 
 		if (healTrip && s.getDoses() == 0)
 			return potionForHeal(s);

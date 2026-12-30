@@ -45,6 +45,12 @@ final class WintertodtIds
 	/** The map region of the Wintertodt prison. */
 	static final int REGION = 6462;
 
+	/** West of this a brazier stands in one of the two western corners; the middle of the snow storm. */
+	static final int CENTRE_X = 1630;
+
+	/** South of this a brazier stands in one of the two southern corners. */
+	static final int CENTRE_Y = 4007;
+
 	/** A brazier that is out. */
 	static final int BRAZIER_UNLIT = ObjectID.WINT_BRAZIER;
 
@@ -62,6 +68,9 @@ final class WintertodtIds
 
 	/** The picture of a burning brazier on the game's display. */
 	static final int SPRITE_LIT = SpriteID.WintIcons.FIREMAKING;
+
+	/** The red hat on the game's display that marks a downed pyromancer; there is no picture for one who is up. */
+	static final int SPRITE_PYROMANCER_DOWN = SpriteID.WintIcons.MAGIC_RED;
 
 	/** The axe crate. */
 	static final int CRATE_AXE = ObjectID.WINT_CHEST_AXE;
