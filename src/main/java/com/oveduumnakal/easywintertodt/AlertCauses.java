@@ -98,6 +98,9 @@ final class AlertCauses
 	/** Joining a round with the goal already scored makes no sound. */
 	private boolean goalReached(RoundSnapshot s)
 	{
+		if (s.getPhase() == RoundPhase.UNKNOWN)
+			return false;
+
 		if (s.getPhase() != RoundPhase.ACTIVE)
 		{
 			lastPoints = -1;
@@ -119,7 +122,10 @@ final class AlertCauses
 		return a.getBagStep() == null ? a.getStep() : a.getBagStep();
 	}
 
-	/** Looked at once a round, so drinking the last dose later on makes no sound. */
+	/**
+	 * Looked at once a round, so drinking the last dose later on makes no sound, and neither does walking in as the
+	 * round ends.
+	 */
 	private boolean beganWithoutPotion(RoundSnapshot s, Advice a)
 	{
 		if (s.getPhase() == RoundPhase.UNKNOWN)
@@ -128,7 +134,7 @@ final class AlertCauses
 		boolean first = !potionChecked;
 		potionChecked = s.getPhase() == RoundPhase.ACTIVE;
 
-		return potionChecked && first && a.isNoPotion();
+		return potionChecked && first && a.isNoPotion() && bagStep(a) != Step.WAIT;
 	}
 
 	private boolean lowWarmthBegan(RoundSnapshot s, Advice a)

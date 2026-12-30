@@ -21,7 +21,7 @@ jobs:
       - name: Create GitHub release
         run: |
           TAG="${GITHUB_REF_NAME}"
-          PREV=$(git tag -l 'R-*' --sort=-v:refname | sed -n 2p)
+          PREV=$(git tag -l 'R-*' --sort=-v:refname | awk -v tag="$TAG" 'found { print; exit } $0 == tag { found = 1 }')
           echo "Releasing $TAG (previous: ${PREV:-none})"
           gh release create "$TAG" \
             --title "Release ${TAG#R-}" \

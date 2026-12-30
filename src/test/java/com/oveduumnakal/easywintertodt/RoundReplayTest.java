@@ -48,8 +48,11 @@ public class RoundReplayTest
 {
 	private static final String[] ROUNDS = {"first-round", "leftover-root", "late-join", "wrong-brazier", "cold-hits"};
 
-	/** The most roots and kindling the player had room for in these rounds. */
-	private static final int ROOM = 25;
+	/** The most roots and kindling the player had room for, which was one less in the cold round. */
+	private static int room(String round)
+	{
+		return round.equals("cold-hits") ? 24 : 25;
+	}
 
 	/** One tick of a round as replayed. */
 	private static final class Played
@@ -81,7 +84,7 @@ public class RoundReplayTest
 		return lines;
 	}
 
-	private static RoundSnapshot facts(int tick, String[] f, RoundForecast forecast)
+	private static RoundSnapshot facts(int tick, String[] f, int room, RoundForecast forecast)
 	{
 		int roots = Integer.parseInt(f[5]);
 		int kindling = Integer.parseInt(f[6]);
@@ -94,7 +97,7 @@ public class RoundReplayTest
 				.points(Integer.parseInt(f[4]))
 				.roots(roots)
 				.kindling(kindling)
-				.freeSlots(ROOM - roots - kindling)
+				.freeSlots(room - roots - kindling)
 				.doses(Integer.parseInt(f[7]))
 				.energy(Integer.parseInt(f[8]))
 				.warmth(Integer.parseInt(f[9]))
@@ -130,7 +133,7 @@ public class RoundReplayTest
 					.getValue();
 			forecast.sample(tick, Integer.parseInt(line[8]), 3);
 			Played now = new Played();
-			now.facts = lag.settle(facts(tick, line, forecast));
+			now.facts = lag.settle(facts(tick, line, room(round), forecast));
 			now.advice = advisor.advise(now.facts, Snapshots.settings());
 			now.alerts = causes.due(now.facts, now.advice, false, 0);
 			played.add(now);

@@ -77,8 +77,8 @@ final class StepAdvisor
 
 	private boolean xpOnly;
 
-	/** "XP only" was settled without a knife, so finding one opens the question again. */
-	private boolean xpOnlyWithoutKnife;
+	/** "XP only" was settled without counting on fletching, so it opens again once fletching can be counted on. */
+	private boolean xpOnlyWithoutFletching;
 	private boolean scored;
 	private boolean waiting;
 	private boolean lowWarmth;
@@ -101,7 +101,7 @@ final class StepAdvisor
 		fletchClosed = false;
 		fitting = -1;
 		xpOnly = false;
-		xpOnlyWithoutKnife = false;
+		xpOnlyWithoutFletching = false;
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
@@ -180,15 +180,14 @@ final class StepAdvisor
 		if (raw.getPoints() >= 0)
 			knownPoints = raw.getPoints();
 
-		if (knownPoints > 0)
-			scored = true;
+		scored = knownPoints > 0;
 
 		RoundSnapshot s = raw.toBuilder()
 				.points(knownPoints)
 				.build();
 		updateLowWarmth(s, level);
 		updateStuck(s, settings);
-		updateXpOnly(s);
+		updateXpOnly(s, settings);
 		updateProcessing(s);
 		updateWaiting(s);
 		updateHealTrip(s, settings);
@@ -306,12 +305,13 @@ final class StepAdvisor
 			healTrip = true;
 	}
 
-	private void updateXpOnly(RoundSnapshot s)
+	private void updateXpOnly(RoundSnapshot s, AdvisorSettings settings)
 	{
-		if (xpOnlyWithoutKnife && s.isKnife())
+		boolean fletching = s.isKnife() && settings.getGoal() != Goal.NEVER_FLETCH;
+		if (xpOnlyWithoutFletching && fletching)
 		{
 			xpOnly = false;
-			xpOnlyWithoutKnife = false;
+			xpOnlyWithoutFletching = false;
 		}
 
 		int points = s.getPoints();
@@ -320,19 +320,19 @@ final class StepAdvisor
 
 		double time = s.getSecondsLeft() * (s.isForecastMeasured() ? MEASURED_SLACK : UNMEASURED_SLACK);
 		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
-		if (points + bestCase(s, time) + extras < FletchPlan.GOAL)
+		if (points + bestCase(s, time, fletching) + extras < FletchPlan.GOAL)
 		{
 			xpOnly = true;
-			xpOnlyWithoutKnife = !s.isKnife();
+			xpOnlyWithoutFletching = !fletching;
 		}
 	}
 
 	/** The most points the bag and new roots can give in a time, with no walking and every hit avoided. */
-	private static int bestCase(RoundSnapshot s, double time)
+	private static int bestCase(RoundSnapshot s, double time, boolean fletching)
 	{
 		int kindling = (int) Math.min(s.getKindling(), time / Timings.FEED);
 		double left = time - kindling * Timings.FEED;
-		if (!s.isKnife())
+		if (!fletching)
 		{
 			int held = (int) Math.min(s.getRoots(), left / Timings.FEED);
 			int chopped = (int) ((left - held * Timings.FEED) / (Timings.CHOP + Timings.FEED));
@@ -550,6 +550,7 @@ final class StepAdvisor
 	private Advice fillBag(RoundSnapshot s, AdvisorSettings settings)
 	{
 		boolean lightFirst = !scored
+				&& !waiting
 				&& settings.isBrazierCues()
 				&& s.getMyBrazier() == BrazierState.UNLIT
 				&& !s.isMyPyromancerDown()
@@ -784,7 +785,7 @@ final class StepAdvisor
 	private static Advice fetch(RoundSnapshot s, Target crate, String title, PanelIcon icon)
 	{
 		if (s.getFreeSlots() == 0)
-			return makeSpace((fuel(s) > 0 ? "Feed or drop 1 for " : "Drop 1 for ") + reason(EnumSet.of(crate)));
+			return makeSpace("Drop 1 for " + reason(EnumSet.of(crate)));
 
 		return card(Step.GET, title, "", Tone.ACTION, icon, EnumSet.of(crate));
 	}

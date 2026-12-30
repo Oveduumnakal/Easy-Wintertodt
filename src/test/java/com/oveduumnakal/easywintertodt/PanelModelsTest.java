@@ -85,9 +85,9 @@ public class PanelModelsTest
 		assertEquals("460 / 500, 40 short", of(points(460), advice).getLine());
 	}
 
-	/** The time left is only shown once measured, to the nearest 5 seconds. */
+	/** The time left is given only once it is measured. */
 	@Test
-	public void theTimeLeftIsRounded()
+	public void theTimeLeftIsGivenOnlyOnceMeasured()
 	{
 		RoundSnapshot s = points(100).toBuilder()
 			.secondsLeft(43)

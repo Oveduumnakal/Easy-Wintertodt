@@ -168,6 +168,17 @@ final class FloatOverlay extends Overlay
 		cartHeight = cartHeight(owed);
 	}
 
+	/** Takes every card down, and forgets what the step's card hung over. */
+	void clear()
+	{
+		setStep(null, null, false);
+		waiting = false;
+		relighting = false;
+		rewards = null;
+		placedAt = null;
+		place.reset();
+	}
+
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{

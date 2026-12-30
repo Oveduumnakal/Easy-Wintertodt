@@ -151,6 +151,9 @@ final class DrawnArena
 	/** Whether the player's bag is open. */
 	boolean bagOpen = true;
 
+	/** Whether the game fails on the next read, which the plugin takes as an error. */
+	boolean broken;
+
 	private final EventBus bus = new EventBus();
 	private final Map<Integer, String> texts = new HashMap<>();
 	private final Map<Integer, Boolean> hidden = new HashMap<>();
@@ -244,14 +247,21 @@ final class DrawnArena
 		when(client.getItemContainer(InventoryID.INV)).thenReturn(container);
 		when(client.getItemDefinition(anyInt())).thenReturn(item);
 		when(client.getWidget(anyInt())).thenAnswer(call -> widget(call.getArgument(0)));
-		when(client.getVarbitValue(anyInt()))
-				.thenAnswer(call -> varbits.getOrDefault(call.<Integer>getArgument(0), 0));
+		when(client.getVarbitValue(anyInt())).thenAnswer(call -> varbit(call.getArgument(0)));
 
 		lookAt(START);
 		when(client.getCameraZ()).thenReturn(-800);
 		when(client.getScale()).thenReturn(512);
 		when(client.getViewportWidth()).thenReturn(WIDTH);
 		when(client.getViewportHeight()).thenReturn(HEIGHT);
+	}
+
+	private int varbit(int id)
+	{
+		if (broken)
+			throw new IllegalStateException("broken on purpose");
+
+		return varbits.getOrDefault(id, 0);
 	}
 
 	private static WorldView view()
@@ -351,6 +361,17 @@ final class DrawnArena
 		LocalPoint middle = local(spot);
 		when(client.getCameraX()).thenReturn(middle.getX());
 		when(client.getCameraY()).thenReturn(middle.getY() - 2048);
+	}
+
+	/** Switches the plugin off and on again. */
+	void restart() throws Exception
+	{
+		bus.unregister(plugin);
+		plugin.shutDown();
+		runLater();
+		plugin.startUp();
+		bus.register(plugin);
+		runLater();
 	}
 
 	/** Runs some game ticks. */

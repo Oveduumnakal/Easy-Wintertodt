@@ -66,7 +66,9 @@ final class WarmthLevel
 
 	/**
 	 * Returns whether warmth stays above 0 through every standard hit that can still land in a time. Snowfall is left
-	 * out: it is announced and can be stepped away from.
+	 * out: it is announced and can be stepped away from. Shrapnel from a shattering brazier is left out too. It is
+	 * announced the same way, but it hits a player standing right by the brazier, so true does not promise living
+	 * through every hit.
 	 *
 	 * @param warmth the warmth now
 	 * @param seconds the time to get through
