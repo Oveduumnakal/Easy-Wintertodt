@@ -27,6 +27,9 @@ package com.oveduumnakal.easywintertodt;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.geom.Rectangle2D;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -39,8 +42,8 @@ import net.runelite.client.ui.overlay.OverlayLayer;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
- * Shows the health of the pyromancer nearest to the player on a small bar above her head during a round. The bar moves
- * aside like the floating cards do.
+ * Shows the health of the pyromancer nearest to the player on a small bar above her head during a round. The bar is
+ * grey while that health is old. It moves aside like the floating cards do.
  */
 @Singleton
 final class PyromancerOverlay extends Overlay
@@ -77,18 +80,30 @@ final class PyromancerOverlay extends Overlay
 	}
 
 	/**
-	 * Reads everyone's health and picks the nearest. Call once a game tick, on the client thread.
+	 * Reads everyone's health and picks the nearest. Call once a game tick, on the client thread. A tick on which the
+	 * round cannot be read changes nobody's health and shows no bar.
 	 *
-	 * @param playing a round is going on
+	 * @param phase this tick's phase
 	 */
-	void update(boolean playing)
+	void update(RoundPhase phase)
 	{
-		if (!playing)
-			health.reset();
+		List<NPC> seen = arena.pyromancers();
+		Set<Integer> inView = new HashSet<>();
+		for (NPC npc : seen)
+			inView.add(npc.getIndex());
 
-		for (NPC npc : arena.pyromancers())
-			health.update(npc.getIndex(), npc.getId() == WintertodtIds.PYROMANCER_DOWN, npc.getHealthRatio(),
-					npc.getHealthScale());
+		health.watch(inView);
+		if (phase == RoundPhase.WAITING)
+			health.heal(inView);
+
+		if (phase != RoundPhase.UNKNOWN)
+		{
+			for (NPC npc : seen)
+				health.update(npc.getIndex(), npc.getId() == WintertodtIds.PYROMANCER_DOWN, npc.getHealthRatio(),
+						npc.getHealthScale());
+		}
+
+		boolean playing = phase == RoundPhase.ACTIVE;
 
 		NPC before = nearest;
 		nearest = playing ? arena.nearestPyromancer() : null;
@@ -107,6 +122,12 @@ final class PyromancerOverlay extends Overlay
 	double shown()
 	{
 		return nearest == null || !config.showPyromancerHealth() ? -1 : health.share(nearest.getIndex());
+	}
+
+	/** Whether the bar shows old health, which is drawn grey. */
+	boolean old()
+	{
+		return nearest != null && health.isOld(nearest.getIndex());
 	}
 
 	@Override
@@ -129,7 +150,7 @@ final class PyromancerOverlay extends Overlay
 		int left = client.getViewportXOffset();
 		double aside = place.update(bar, cards.keptInSight(), left, left + client.getViewportWidth(),
 				System.currentTimeMillis());
-		painter.paintHealth(graphics, share, head.getX(), tip, scale, aside);
+		painter.paintHealth(graphics, share, old(), head.getX(), tip, scale, aside);
 
 		return null;
 	}

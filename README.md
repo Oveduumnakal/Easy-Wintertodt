@@ -97,8 +97,10 @@ shows you what to do: every click is yours.
 
 - **The nearest pyromancer's health**
 
-  A bar above her shows her health during a round, also after the game has hidden its own. It moves aside when it would
-  cover you or the tile to stand on. Turn it off with "Pyromancer health".
+  A bar above her shows her health during a round, also after the game has hidden its own. It turns grey when that may be
+  old: after she was out of your view, or when you first see her in mid-round. A grey bar keeps the last health seen
+  until the game tells it again. The bar moves aside when it would cover you or the tile to stand on. Turn it off with
+  "Pyromancer health".
 
 - **Heal, relight and repair**
 
