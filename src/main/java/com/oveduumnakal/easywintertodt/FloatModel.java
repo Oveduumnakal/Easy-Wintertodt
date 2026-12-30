@@ -90,21 +90,21 @@ class FloatModel
 	/**
 	 * The card over the brazier just before a round.
 	 *
-	 * @param seconds the seconds until the round starts, or -1 when not counting
+	 * @param millis the milliseconds until the round starts, or -1 when not counting
 	 * @return the card, or {@code null} outside the last {@link #LAST_SECONDS} seconds
 	 */
-	static FloatModel start(int seconds)
+	static FloatModel start(long millis)
 	{
-		if (seconds < 1 || seconds > LAST_SECONDS)
+		if (millis <= 0 || millis > LAST_SECONDS * 1000)
 			return null;
 
 		return builder()
 				.title("Round starts in")
-				.number(Integer.toString(seconds))
+				.number(Long.toString((millis + 999) / 1000))
 				.tone(Tone.ACTION)
 				.icon(PanelIcon.TINDERBOX)
 				.ring(true)
-				.solid((double) seconds / LAST_SECONDS)
+				.solid(millis / (LAST_SECONDS * 1000.0))
 				.build();
 	}
 

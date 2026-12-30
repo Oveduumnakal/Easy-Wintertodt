@@ -185,7 +185,7 @@ final class FloatOverlay extends Overlay
 		}
 
 		TileObject brazier = waiting ? arena.object(Target.MY_BRAZIER) : null;
-		FloatModel start = FloatModel.start(countdown.seconds(System.currentTimeMillis()));
+		FloatModel start = FloatModel.start(countdown.left(System.currentTimeMillis()));
 		if (brazier != null && start != null)
 			draw(graphics, start, brazier, brazierHeight(brazier.getId()), false);
 

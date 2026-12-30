@@ -145,8 +145,8 @@ final class PanelPainter
 	/** The width of an icon at scale 1, whatever the size of its picture. */
 	private static final double ICON_W = 36;
 
-	/** The seconds a full countdown bar stands for, the game's wait between rounds. */
-	private static final int COUNTDOWN_FULL = 60;
+	/** The milliseconds a full countdown bar stands for, the game's wait between rounds. */
+	private static final double COUNTDOWN_FULL = 60_000;
 
 	private final Map<Font, Map<Float, Font>> sizes = new HashMap<>();
 	private final Map<PanelIcon, List<BufferedImage>> icons = new EnumMap<>(PanelIcon.class);
@@ -666,10 +666,10 @@ final class PanelPainter
 
 	private void countdownRow(Graphics2D g, PanelModel m, double y)
 	{
-		int seconds = m.getCountdown();
+		long left = m.getCountdown();
 		clock(g, 15, y);
-		bar(g, y, BAR_W, Math.min(1, (double) seconds / COUNTDOWN_FULL), SUB, SUB);
-		String text = seconds < 0 ? PanelModels.UNKNOWN : clockText(seconds);
+		bar(g, y, BAR_W, Math.min(1, left / COUNTDOWN_FULL), SUB, SUB);
+		String text = left < 0 ? PanelModels.UNKNOWN : clockText((int) ((left + 999) / 1000));
 		value(g, y, text, TEXT);
 	}
 

@@ -341,7 +341,7 @@ public class WholePluginTest
 		assertTrue(panel().isLobby());
 		assertEquals("Ready", panel().getTitle());
 		assertEquals(90, panel().getWarmth());
-		assertEquals(12, panel().getCountdown());
+		assertEquals(12_000, panel().getCountdown());
 		assertEquals(4, panel().getDoses());
 
 		round(90, 200);

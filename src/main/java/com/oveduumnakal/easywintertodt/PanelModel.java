@@ -86,8 +86,8 @@ class PanelModel
 	/** The points goal was scored just now, so the ring pulses. */
 	boolean cheering;
 
-	/** Seconds until the next round; -1 when unknown. */
-	int countdown;
+	/** Milliseconds until the next round; -1 when unknown. */
+	long countdown;
 
 	/** An axe is carried. */
 	boolean axe;
