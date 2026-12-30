@@ -59,6 +59,7 @@ import net.runelite.api.events.ClientTick;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -459,7 +460,7 @@ public class WholePluginTest
 		lobby();
 		round(90, 200);
 		ticks(2);
-		assertEquals(8, overlays.size());
+		assertEquals(9, overlays.size());
 		assertEquals(1, callbacks.size());
 		bus.post(new BeforeRender());
 		assertTrue(hidden.get(DISPLAY));
@@ -511,6 +512,66 @@ public class WholePluginTest
 		GameObjectSpawned event = new GameObjectSpawned();
 		event.setGameObject(brazier);
 		bus.post(event);
+	}
+
+	private NPC spawnPyromancer(int index, int x)
+	{
+		NPC npc = mock(NPC.class);
+		when(npc.getId()).thenReturn(WintertodtIds.PYROMANCER);
+		when(npc.getIndex()).thenReturn(index);
+		when(npc.getHealthRatio()).thenReturn(-1);
+		when(npc.getHealthScale()).thenReturn(-1);
+		when(npc.getWorldLocation()).thenReturn(new WorldPoint(x, ARENA.getY(), 0));
+		bus.post(new NpcSpawned(npc));
+		return npc;
+	}
+
+	@Test
+	public void theNearestPyromancersHealthIsShownInARound()
+	{
+		NPC far = spawnPyromancer(1, ARENA.getX() + 12);
+		NPC near = spawnPyromancer(2, ARENA.getX() + 2);
+		PyromancerOverlay bar = injector.getInstance(PyromancerOverlay.class);
+		lobby();
+		assertEquals(-1, bar.shown(), 0);
+
+		round(90, 200);
+		when(far.getHealthRatio()).thenReturn(15);
+		when(far.getHealthScale()).thenReturn(30);
+		ticks(2);
+		assertEquals(1, bar.shown(), 0);
+
+		when(near.getHealthRatio()).thenReturn(9);
+		when(near.getHealthScale()).thenReturn(30);
+		ticks(1);
+		when(near.getHealthRatio()).thenReturn(-1);
+		ticks(10);
+		assertEquals(0.3, bar.shown(), 1e-9);
+
+		when(near.getId()).thenReturn(WintertodtIds.PYROMANCER_DOWN);
+		ticks(1);
+		assertEquals(0, bar.shown(), 0);
+
+		at = new WorldPoint(ARENA.getX() + 12, ARENA.getY(), 0);
+		ticks(1);
+		assertEquals(0.5, bar.shown(), 1e-9);
+
+		PlayerHider hider = injector.getInstance(PlayerHider.class);
+		assertTrue(hider.addEntity(near, true));
+		lobby();
+		assertEquals(-1, bar.shown(), 0);
+		assertFalse("the game's bar shows between rounds", hider.addEntity(near, true));
+		assertTrue("she is gone herself", hider.addEntity(near, false));
+
+		when(far.getHealthRatio()).thenReturn(-1);
+		ticks(1);
+		round(90, 0);
+		ticks(2);
+		assertEquals(1, bar.shown(), 0);
+		assertTrue(hider.addEntity(near, true));
+
+		state(GameState.HOPPING);
+		assertEquals(-1, bar.shown(), 0);
 	}
 
 	@Test

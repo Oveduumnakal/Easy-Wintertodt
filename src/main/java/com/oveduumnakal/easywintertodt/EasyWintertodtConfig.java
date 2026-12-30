@@ -316,6 +316,19 @@ public interface EasyWintertodtConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "showPyromancerHealth",
+		name = "Pyromancer health",
+		description = "Show the health of the nearest pyromancer on a bar above her during a round.\n"
+				+ "The game's own bar over her is hidden between rounds.",
+		position = 2,
+		section = cuesSection
+	)
+	default boolean showPyromancerHealth()
+	{
+		return true;
+	}
+
 	@Range(min = 0, max = 100)
 	@Units(Units.PERCENT)
 	@ConfigItem(
@@ -323,7 +336,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Low-warmth level",
 		description = "Warmth at which you are told to drink.\n"
 				+ "0 works it out from your Firemaking level, warm clothing and the lit braziers.",
-		position = 2,
+		position = 3,
 		section = cuesSection
 	)
 	default int lowWarmth()

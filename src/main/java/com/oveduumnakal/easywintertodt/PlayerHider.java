@@ -38,6 +38,7 @@ import net.runelite.client.callback.RenderCallbackManager;
 /**
  * Stops every player but the local one, and every pet but the local player's, from being drawn while told to. Only
  * drawing changes: no menu entry is touched, and pyromancers and Brew'ma are neither players nor pets.
+ * It can also hide the game's own bars over the pyromancers, who are healed in plain sight when a round ends.
  */
 @Singleton
 final class PlayerHider implements RenderCallback
@@ -47,6 +48,8 @@ final class PlayerHider implements RenderCallback
 
 	/** Set from the client thread and from plugin start and stop. */
 	private volatile boolean hiding;
+
+	private volatile boolean hidingBars;
 
 	@Inject
 	PlayerHider(Client client, RenderCallbackManager manager)
@@ -59,6 +62,7 @@ final class PlayerHider implements RenderCallback
 	void startUp()
 	{
 		hiding = false;
+		hidingBars = false;
 		manager.register(this);
 	}
 
@@ -66,6 +70,7 @@ final class PlayerHider implements RenderCallback
 	void shutDown()
 	{
 		hiding = false;
+		hidingBars = false;
 		manager.unregister(this);
 	}
 
@@ -79,9 +84,23 @@ final class PlayerHider implements RenderCallback
 		hiding = hide;
 	}
 
+	/**
+	 * Turns hiding the game's health bars, hits and words over the pyromancers on or off.
+	 *
+	 * @param hide true only between rounds
+	 */
+	void setHidingBars(boolean hide)
+	{
+		hidingBars = hide;
+	}
+
 	@Override
 	public boolean addEntity(Renderable renderable, boolean drawingUi)
 	{
+		if (hidingBars && drawingUi && renderable instanceof NPC
+				&& WintertodtIds.isPyromancer(((NPC) renderable).getId()))
+			return false;
+
 		if (!hiding)
 			return true;
 

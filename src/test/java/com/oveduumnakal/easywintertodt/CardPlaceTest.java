@@ -46,32 +46,41 @@ public class CardPlaceTest
 	@Test
 	public void staysWhereNothingIsCovered()
 	{
-		assertEquals(0, CardPlace.shift(CARD, at(600, 200), 0, 1000, 0), 0);
-		assertEquals(0, CardPlace.shift(CARD, at(420, 300), 0, 1000, 0), 0);
+		assertEquals(0, CardPlace.shift(CARD, at(600, 200), 0, 1000, 0, CardPlace.REACH), 0);
+		assertEquals(0, CardPlace.shift(CARD, at(420, 300), 0, 1000, 0, CardPlace.REACH), 0);
 	}
 
 	@Test
 	public void takesTheShorterWay()
 	{
-		assertEquals(-26, CardPlace.shift(CARD, at(500, 200), 0, 1000, 0), 0);
-		assertEquals(16, CardPlace.shift(CARD, at(370, 200), 0, 1000, 0), 0);
+		assertEquals(-26, CardPlace.shift(CARD, at(500, 200), 0, 1000, 0, CardPlace.REACH), 0);
+		assertEquals(16, CardPlace.shift(CARD, at(370, 200), 0, 1000, 0, CardPlace.REACH), 0);
 	}
 
 	/** Near the edge of the view the free side is used, and with none the card stays. */
 	@Test
 	public void staysInView()
 	{
-		assertEquals(-26, CardPlace.shift(CARD, at(500, 200), 374, 1000, 0), 0);
-		assertEquals(0, CardPlace.shift(CARD, at(440, 200), 390, 530, 0), 0);
+		assertEquals(-26, CardPlace.shift(CARD, at(500, 200), 374, 1000, 0, CardPlace.REACH), 0);
+		assertEquals(0, CardPlace.shift(CARD, at(440, 200), 390, 530, 0, CardPlace.REACH), 0);
+	}
+
+	/** A small bar needs more of its own widths to get past the player than a card does. */
+	@Test
+	public void aSmallBarMayMoveFurther()
+	{
+		Rectangle2D bar = new Rectangle2D.Double(400, 200, 40, 12);
+		assertEquals(0, CardPlace.shift(bar, at(400, 200), 0, 420, 0, 1), 0);
+		assertEquals(-46, CardPlace.shift(bar, at(400, 200), 0, 420, 0, 2.5), 0);
 	}
 
 	/** A player in the middle does not send the card from side to side. */
 	@Test
 	public void keepsItsSide()
 	{
-		double left = CardPlace.shift(CARD, at(445, 200), 0, 1000, 0);
+		double left = CardPlace.shift(CARD, at(445, 200), 0, 1000, 0, CardPlace.REACH);
 		assertTrue(left < 0);
-		assertTrue(CardPlace.shift(CARD, at(435, 200), 0, 1000, left) < 0);
+		assertTrue(CardPlace.shift(CARD, at(435, 200), 0, 1000, left, CardPlace.REACH) < 0);
 	}
 
 	/** Small changes, as when the player shifts a little, leave a card that covers nothing at rest. */

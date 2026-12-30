@@ -136,6 +136,25 @@ public class PanelPainterTest
 	}
 
 	@Test
+	public void thePyromancersHealthStaysOnItsPlate()
+	{
+		for (double share : new double[] {0, 0.3, 1})
+		{
+			BufferedImage image = new BufferedImage(300, 100, BufferedImage.TYPE_INT_ARGB);
+			Graphics2D g = image.createGraphics();
+			painter.paintHealth(g, share, 150, 80, 2, 0);
+			g.dispose();
+			for (int y = 0; y < image.getHeight(); y++)
+				for (int x = 0; x < image.getWidth(); x++)
+				{
+					boolean outside = Math.abs(x + 0.5 - 150) > PanelPainter.HEALTH_W + 1 || y > 80
+						|| y < 80 - 2 * (PanelPainter.HEALTH_H + PanelPainter.HEALTH_TAIL) - 1;
+					assertTrue(share + " at " + x + "," + y, !outside || image.getRGB(x, y) == 0);
+				}
+		}
+	}
+
+	@Test
 	public void longTextsStayOffTheRightEdge()
 	{
 		for (PanelModel model : awkward())
