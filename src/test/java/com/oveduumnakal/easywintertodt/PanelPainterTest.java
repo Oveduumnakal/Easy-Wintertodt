@@ -69,7 +69,7 @@ public class PanelPainterTest
 			(int) (PanelPainter.H * scale) + 2 * PAD, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = image.createGraphics();
 		g.translate(PAD, PAD);
-		painter.paint(g, model, scale, millis);
+		painter.paint(g, model, scale, millis, true);
 		g.dispose();
 
 		return image;
@@ -132,6 +132,43 @@ public class PanelPainterTest
 					}
 
 				assertTrue(scale + " " + outside, outside.isEmpty());
+			}
+	}
+
+	/** The low card and the bars above the player's head, with the widest texts and at low warmth. */
+	@Test
+	public void theBarsAndTheLowCardStayInside()
+	{
+		for (PanelModel model : awkward())
+			for (boolean low : new boolean[] {false, true})
+			{
+				PanelModel shown = model.toBuilder()
+					.warmthLow(low)
+					.secondsLeft(599)
+					.warmthGain(30)
+					.build();
+				BufferedImage bars = new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB);
+				Graphics2D g = bars.createGraphics();
+				painter.paintBars(g, shown, 20, 20, 2);
+				g.dispose();
+				assertInside(bars, 20 + 2 * PanelPainter.BARS_W, 20 + 2 * PanelPainter.BARS_H);
+
+				BufferedImage card = new BufferedImage(500, 200, BufferedImage.TYPE_INT_ARGB);
+				g = card.createGraphics();
+				g.translate(20, 20);
+				painter.paint(g, shown, 2, 300, false);
+				g.dispose();
+				assertInside(card, 20 + 2 * PanelPainter.W, 20 + 2 * PanelPainter.SHORT_H);
+			}
+	}
+
+	private static void assertInside(BufferedImage image, double right, double bottom)
+	{
+		for (int y = 0; y < image.getHeight(); y++)
+			for (int x = 0; x < image.getWidth(); x++)
+			{
+				boolean outside = x < 19 || y < 19 || x > right + 1 || y > bottom + 1;
+				assertTrue(x + "," + y, !outside || image.getRGB(x, y) == 0);
 			}
 	}
 

@@ -28,6 +28,11 @@ shows you what to do: every click is yours.
 
   ![Chopping and burning after 500 points](docs/game-burn.jpg)
 
+- **Bars above your head**
+
+  Set "Bars position" to Overhead to move the warmth and time bars from the panel to above your head. The orange bar the
+  game shows there when you get cold is then hidden.
+
 - **Highlights in the arena and in your bag**
 
   The brazier, roots or bag items for the next step glow. The glow fades while you are already doing the right thing.

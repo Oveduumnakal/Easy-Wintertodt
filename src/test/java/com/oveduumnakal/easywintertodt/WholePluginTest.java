@@ -49,6 +49,7 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.Scene;
+import net.runelite.api.SpritePixels;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
@@ -116,6 +117,8 @@ public class WholePluginTest
 	private boolean broken;
 	private boolean healCue = true;
 	private boolean brazierCues = true;
+	private BarsPosition barsPosition = BarsPosition.UI;
+	private final Map<Integer, SpritePixels> pictures = new HashMap<>();
 
 	private final EasyWintertodtConfig config = new EasyWintertodtConfig()
 	{
@@ -123,6 +126,12 @@ public class WholePluginTest
 		public boolean hidePlayers()
 		{
 			return true;
+		}
+
+		@Override
+		public BarsPosition barsPosition()
+		{
+			return barsPosition;
 		}
 
 		@Override
@@ -214,6 +223,8 @@ public class WholePluginTest
 		when(view.npcs()).thenAnswer(call -> people);
 
 		when(client.getGameState()).thenReturn(GameState.LOGGED_IN);
+		when(client.getSpriteOverrides()).thenReturn(pictures);
+		when(client.createSpritePixels(any(), anyInt(), anyInt())).thenReturn(mock(SpritePixels.class));
 		when(client.getTickCount()).thenAnswer(call -> tick);
 		when(client.getLocalPlayer()).thenReturn(player);
 		when(client.getTopLevelWorldView()).thenReturn(view);
@@ -460,7 +471,7 @@ public class WholePluginTest
 		lobby();
 		round(90, 200);
 		ticks(2);
-		assertEquals(9, overlays.size());
+		assertEquals(10, overlays.size());
 		assertEquals(1, callbacks.size());
 		bus.post(new BeforeRender());
 		assertTrue(hidden.get(DISPLAY));
@@ -512,6 +523,34 @@ public class WholePluginTest
 		GameObjectSpawned event = new GameObjectSpawned();
 		event.setGameObject(brazier);
 		bus.post(event);
+	}
+
+	/** The game's orange bar goes only while ours is above the player's head, and comes back with the setting. */
+	@Test
+	public void theBarsMoveOverhead()
+	{
+		BarsOverlay bars = injector.getInstance(BarsOverlay.class);
+		lobby();
+		round(90, 200);
+		ticks(2);
+		assertFalse(bars.isShown());
+		assertTrue(pictures.isEmpty());
+
+		barsPosition = BarsPosition.OVERHEAD;
+		ticks(1);
+		assertTrue(bars.isShown());
+		assertEquals(2, pictures.size());
+
+		barsPosition = BarsPosition.UI;
+		ticks(1);
+		assertFalse(bars.isShown());
+		assertTrue(pictures.isEmpty());
+
+		barsPosition = BarsPosition.OVERHEAD;
+		ticks(1);
+		state(GameState.HOPPING);
+		assertFalse(bars.isShown());
+		assertTrue(pictures.isEmpty());
 	}
 
 	private NPC spawnPyromancer(int index, int x)

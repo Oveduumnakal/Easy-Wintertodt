@@ -45,12 +45,13 @@ final class RewardsPlace
 	 * @param cardX     the card's left edge on the screen
 	 * @param viewRight the right edge of the game view
 	 * @param scale     the card's size
+	 * @param height    the card's height at scale 1, which the box shares
 	 * @return the spot
 	 */
-	static Point2D of(OverlayPosition corner, int cardX, int viewRight, double scale)
+	static Point2D of(OverlayPosition corner, int cardX, int viewRight, double scale, int height)
 	{
 		if (corner == OverlayPosition.BOTTOM_LEFT || corner == OverlayPosition.BOTTOM_RIGHT)
-			return new Point2D.Double(0, -(PanelPainter.H + PanelPainter.REWARDS_GAP) * scale);
+			return new Point2D.Double(0, -(height + PanelPainter.REWARDS_GAP) * scale);
 
 		double right = (PanelPainter.W + PanelPainter.REWARDS_GAP) * scale;
 		double left = -(PanelPainter.REWARDS_W + PanelPainter.REWARDS_GAP) * scale;
@@ -60,7 +61,7 @@ final class RewardsPlace
 		if (cardX + left >= 0)
 			return new Point2D.Double(left, 0);
 
-		return new Point2D.Double(0, (PanelPainter.H + PanelPainter.REWARDS_GAP) * scale);
+		return new Point2D.Double(0, (height + PanelPainter.REWARDS_GAP) * scale);
 	}
 
 	/** Whether a corner is on the right, where the minimap or the bag is beside the card. */

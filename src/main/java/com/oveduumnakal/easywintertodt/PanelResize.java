@@ -50,6 +50,30 @@ final class PanelResize
 
 	private double scale = DEFAULT_SCALE;
 
+	/** The card's height at scale 1. */
+	private int height = PanelPainter.H;
+
+	/**
+	 * Sets how high the card is at scale 1, which changes with its bars. The scale stays.
+	 *
+	 * @param wanted the height
+	 * @return the new size to draw at when that changed it, else null
+	 */
+	Dimension setHeight(int wanted)
+	{
+		if (wanted == height)
+			return null;
+
+		height = wanted;
+		if (drawn == null)
+			return null;
+
+		apply(scale);
+		start = drawn;
+
+		return drawn;
+	}
+
 	/**
 	 * Takes this frame's preferred size.
 	 *
@@ -72,10 +96,10 @@ final class PanelResize
 			return drawn;
 
 		double byWidth = (double) preferred.width / PanelPainter.W;
-		double byHeight = (double) preferred.height / PanelPainter.H;
+		double byHeight = (double) preferred.height / height;
 		if (drawn == null)
 		{
-			apply(Math.min(byWidth, byHeight));
+			apply(Math.min(byWidth, (double) preferred.height / PanelPainter.SHORT_H));
 			start = drawn;
 		}
 		else
@@ -113,6 +137,6 @@ final class PanelResize
 	private void apply(double wanted)
 	{
 		scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, wanted));
-		drawn = new Dimension((int) Math.round(PanelPainter.W * scale), (int) Math.round(PanelPainter.H * scale));
+		drawn = new Dimension((int) Math.round(PanelPainter.W * scale), (int) Math.round(height * scale));
 	}
 }

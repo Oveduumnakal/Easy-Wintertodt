@@ -41,7 +41,7 @@ public class RewardsPlaceTest
 
 	private static void check(double x, double y, OverlayPosition corner, int cardX, int viewRight, double scale)
 	{
-		assertEquals(new Point2D.Double(x, y), RewardsPlace.of(corner, cardX, viewRight, scale));
+		assertEquals(new Point2D.Double(x, y), RewardsPlace.of(corner, cardX, viewRight, scale, PanelPainter.H));
 	}
 
 	@Test

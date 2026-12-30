@@ -29,6 +29,7 @@ import java.awt.Dimension;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
 /** The card keeps its shape while RuneLite resizes it side by side. */
@@ -54,6 +55,24 @@ public class PanelResizeTest
 		assertEquals(new Dimension(380, 174), update(380, 174));
 		assertEquals(2, resize.scale(), 0);
 		assertSame(resize.update(new Dimension(380, 174)), resize.update(new Dimension(380, 174)));
+	}
+
+	/** Moving the bars off the card makes it lower at the same scale, and a size stored either way fits both. */
+	@Test
+	public void aLowerCardKeepsItsScale()
+	{
+		update(380, 174);
+		assertNull(resize.setHeight(PanelPainter.H));
+		assertEquals(new Dimension(380, 100), resize.setHeight(PanelPainter.SHORT_H));
+		assertEquals(new Dimension(380, 100), update(380, 100));
+		assertEquals(2, resize.scale(), 0);
+		assertEquals(new Dimension(285, 75), update(285, 100));
+		assertEquals(new Dimension(285, 131), resize.setHeight(PanelPainter.H));
+
+		PanelResize later = new PanelResize();
+		assertNull(later.setHeight(PanelPainter.SHORT_H));
+		assertEquals(new Dimension(380, 100), later.update(new Dimension(380, 174)));
+		assertEquals(new Dimension(380, 174), new PanelResize().update(new Dimension(380, 100)));
 	}
 
 	@Test
