@@ -124,8 +124,20 @@ final class PanelPainter
 	/** The most room a floating card gives its texts. */
 	private static final double FLOAT_ROOM = 92;
 
+	/** The width of the plate with a pyromancer's health at scale 1. */
+	static final double HEALTH_W = 72;
+
+	/** The height of the plate with a pyromancer's health at scale 1, without its tail. */
+	static final double HEALTH_H = 12;
+
+	/** The length of that plate's tail. */
+	static final double HEALTH_TAIL = 5;
+
 	/** The width of a bar. */
 	private static final double BAR_W = 120;
+
+	/** The left end of the card's bars. */
+	private static final double BAR_X = 26;
 
 	/** How solid the part of the warmth bar is that a hovered potion or food would fill. */
 	private static final int GAIN_ALPHA = 130;
@@ -275,6 +287,57 @@ final class PanelPainter
 		g.dispose();
 	}
 
+	/**
+	 * Draws a pyromancer's health in the style of the card's warmth bar, on a small plate with a tail.
+	 *
+	 * @param graphics the graphics to draw on; left as it was
+	 * @param share her health, 0 to 1; the bar is empty at 0
+	 * @param tipX where the tail points, across
+	 * @param tipY where the tail points, down
+	 * @param scale the size
+	 * @param aside how far the plate is moved to the right, while its tail still points at the same spot
+	 */
+	void paintHealth(Graphics2D graphics, double share, double tipX, double tipY, double scale, double aside)
+	{
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.translate(tipX + aside, tipY);
+		g.scale(scale, scale);
+		g.translate(-HEALTH_W / 2, -HEALTH_H - HEALTH_TAIL);
+		smooth(g);
+		Area shape = balloon(HEALTH_W, HEALTH_H, 12, 4, HEALTH_TAIL, HEALTH_W / 2 - aside / scale);
+		g.setColor(CARD);
+		g.fill(shape);
+		g.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(EDGE);
+		g.draw(shape);
+		bar(g, 6, HEALTH_H / 2, HEALTH_W - 12, share > 0 ? share : -1, blend(WARMTH, share * DEEPER),
+			blend(WARMTH, share));
+		g.dispose();
+	}
+
+	/**
+	 * A rounded plate with a tail below it.
+	 *
+	 * @param w the plate's width
+	 * @param h the plate's height
+	 * @param corner how round its corners are, and how near to them the tail may start
+	 * @param half half the width of the tail where it starts
+	 * @param length the tail's length
+	 * @param tip where the tail points, across
+	 */
+	private static Area balloon(double w, double h, double corner, double half, double length, double tip)
+	{
+		double root = Math.max(corner, Math.min(w - corner, tip));
+		Path2D tail = new Path2D.Double();
+		tail.moveTo(root - half, h - 1);
+		tail.lineTo(tip, h + length);
+		tail.lineTo(root + half, h - 1);
+		tail.closePath();
+		Area shape = new Area(new RoundRectangle2D.Double(0, 0, w, h, corner, corner));
+		shape.add(new Area(tail));
+		return shape;
+	}
+
 	/** How wide a floating card is at scale 1. */
 	double floatWidth(FloatModel m)
 	{
@@ -308,15 +371,7 @@ final class PanelPainter
 		g.translate(-w / 2, -FLOAT_H - FLOAT_TAIL);
 		smooth(g);
 
-		Area shape = new Area(new RoundRectangle2D.Double(0, 0, w, FLOAT_H, 18, 18));
-		Path2D tail = new Path2D.Double();
-		double tip = w / 2 - aside / scale;
-		double root = Math.max(18, Math.min(w - 18, tip));
-		tail.moveTo(root - 7, FLOAT_H - 1);
-		tail.lineTo(tip, FLOAT_H + FLOAT_TAIL);
-		tail.lineTo(root + 7, FLOAT_H - 1);
-		tail.closePath();
-		shape.add(new Area(tail));
+		Area shape = balloon(w, FLOAT_H, 18, 7, FLOAT_TAIL, w / 2 - aside / scale);
 		g.setColor(CARD);
 		g.fill(shape);
 		edge(g, shape, shape, m.getTone());
@@ -654,7 +709,7 @@ final class PanelPainter
 		String left = seconds < 0 ? "" : "~" + clockText(seconds);
 		double width = left.isEmpty() ? BAR_W : BAR_W - TIME_W;
 		double share = m.getEnergy() / 100.0;
-		bar(g, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
+		bar(g, BAR_X, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
 		textRight(g, left, 26 + BAR_W, y + 3.8, size(medium, 10.5f), SUB);
 		value(g, y, percent(m.getEnergy()), TEXT);
 	}
@@ -668,7 +723,7 @@ final class PanelPainter
 	{
 		long left = m.getCountdown();
 		clock(g, 15, y);
-		bar(g, y, BAR_W, Math.min(1, left / COUNTDOWN_FULL), SUB, SUB);
+		bar(g, BAR_X, y, BAR_W, Math.min(1, left / COUNTDOWN_FULL), SUB, SUB);
 		String text = left < 0 ? PanelModels.UNKNOWN : clockText((int) ((left + 999) / 1000));
 		value(g, y, text, TEXT);
 	}
@@ -700,13 +755,12 @@ final class PanelPainter
 	/** A bar whose colours follow how full it is, a little deeper towards its left end. */
 	private void bar(Graphics2D g, double y, double share, Color[] colors)
 	{
-		bar(g, y, BAR_W, share, blend(colors, share * DEEPER), blend(colors, share));
+		bar(g, BAR_X, y, BAR_W, share, blend(colors, share * DEEPER), blend(colors, share));
 	}
 
 	/** A bar's track and, unless the share is below 0, its fill, which never shrinks past a dot. */
-	private void bar(Graphics2D g, double y, double width, double share, Color left, Color right)
+	private void bar(Graphics2D g, double x, double y, double width, double share, Color left, Color right)
 	{
-		double x = 26;
 		g.setColor(FAINT);
 		g.fill(new RoundRectangle2D.Double(x, y - 2, width, 4, 4, 4));
 		if (share < 0)

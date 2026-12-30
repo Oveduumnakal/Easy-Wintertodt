@@ -27,6 +27,7 @@ package com.oveduumnakal.easywintertodt;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -229,6 +230,31 @@ final class ArenaTracker
 			return downedPyromancer;
 
 		return target == Target.BAG_MIX ? brewma : null;
+	}
+
+	/** The pyromancers in view, standing or down. */
+	List<NPC> pyromancers()
+	{
+		List<NPC> found = new ArrayList<>();
+		for (NPC npc : people)
+		{
+			if (WintertodtIds.isPyromancer(npc.getId()))
+				found.add(npc);
+		}
+
+		return found;
+	}
+
+	/** The pyromancer nearest to the player, or {@code null} with none in view. */
+	NPC nearestPyromancer()
+	{
+		if (player == null)
+			return null;
+
+		return pyromancers()
+				.stream()
+				.min(Comparator.comparingInt(npc -> player.distanceTo2D(npc.getWorldLocation())))
+				.orElse(null);
 	}
 
 	/** Where the player's brazier is, or {@code null} while none is chosen. */

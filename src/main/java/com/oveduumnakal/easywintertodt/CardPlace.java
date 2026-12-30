@@ -33,8 +33,8 @@ final class CardPlace
 	/** The gap kept to what is not to be covered. */
 	private static final double GAP = 6;
 
-	/** The furthest a card moves, in card widths. Further away it would no longer belong to its spot. */
-	private static final double REACH = 1.2;
+	/** The furthest a large card moves, in card widths. Further away it would no longer belong to its spot. */
+	static final double REACH = 1.2;
 
 	/** The time in which most of the way is covered. */
 	private static final double GLIDE_MILLIS = 200;
@@ -45,11 +45,29 @@ final class CardPlace
 	/** How much shorter the way to the other side must be before the card changes sides. */
 	private static final double STAY = 40;
 
+	private final double reach;
+
 	private double aside;
 
 	private double wanted;
 
 	private long last;
+
+	/** For a large card. */
+	CardPlace()
+	{
+		this(REACH);
+	}
+
+	/**
+	 * For a card of any size.
+	 *
+	 * @param reach the furthest it moves, in card widths
+	 */
+	CardPlace(double reach)
+	{
+		this.reach = reach;
+	}
 
 	/**
 	 * The card's shift for this frame.
@@ -63,7 +81,7 @@ final class CardPlace
 	 */
 	double update(Rectangle2D card, List<Rectangle2D> avoid, double left, double right, long millis)
 	{
-		wanted = settle(card, avoid, shift(card, avoid, left, right, wanted));
+		wanted = settle(card, avoid, shift(card, avoid, left, right, wanted, reach));
 		double share = last == 0 ? 1 : 1 - Math.exp(-Math.max(0, millis - last) / GLIDE_MILLIS);
 		last = millis;
 		aside += (wanted - aside) * share;
@@ -97,9 +115,11 @@ final class CardPlace
 	 * The shortest way to the side that covers nothing.
 	 *
 	 * @param before the last answer, whose side is kept unless the other is clearly nearer
+	 * @param reach  the furthest it moves, in card widths
 	 * @return the shift; 0 when nothing is covered or there is no free place near
 	 */
-	static double shift(Rectangle2D card, List<Rectangle2D> avoid, double left, double right, double before)
+	static double shift(Rectangle2D card, List<Rectangle2D> avoid, double left, double right, double before,
+			double reach)
 	{
 		if (isFree(card, avoid, 0))
 			return 0;
@@ -113,7 +133,7 @@ final class CardPlace
 			{
 				boolean inView = card.getMinX() + way >= left && card.getMaxX() + way <= right;
 				double price = Math.abs(way) + (before != 0 && way * before < 0 ? STAY : 0);
-				if (inView && Math.abs(way) <= REACH * card.getWidth() && price < cost && isFree(card, avoid, way))
+				if (inView && Math.abs(way) <= reach * card.getWidth() && price < cost && isFree(card, avoid, way))
 				{
 					best = way;
 					cost = price;

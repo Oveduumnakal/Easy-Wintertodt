@@ -221,7 +221,7 @@ final class FloatOverlay extends Overlay
 	}
 
 	/** The player and, while they still have to go there, the tile to stand on. */
-	private List<Rectangle2D> keptInSight()
+	List<Rectangle2D> keptInSight()
 	{
 		List<Rectangle2D> kept = new ArrayList<>();
 		Player player = client.getLocalPlayer();

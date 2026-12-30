@@ -89,6 +89,9 @@ public class EasyWintertodtPlugin extends Plugin
 	private FloatOverlay floatOverlay;
 
 	@Inject
+	private PyromancerOverlay pyromancerOverlay;
+
+	@Inject
 	private StandOverlay standOverlay;
 
 	@Inject
@@ -138,6 +141,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.add(bagOverlay);
 		overlayManager.add(gameDisplayHider);
 		overlayManager.add(standOverlay);
+		overlayManager.add(pyromancerOverlay);
 		overlayManager.add(floatOverlay);
 		overlayManager.add(stepPanel);
 		overlayManager.add(edgeArrow);
@@ -155,6 +159,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.remove(bagOverlay);
 		overlayManager.remove(gameDisplayHider);
 		overlayManager.remove(standOverlay);
+		overlayManager.remove(pyromancerOverlay);
 		overlayManager.remove(floatOverlay);
 		overlayManager.remove(stepPanel);
 		overlayManager.remove(edgeArrow);
@@ -220,6 +225,7 @@ public class EasyWintertodtPlugin extends Plugin
 		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.dangerColor(),
 				config.highlightNextStep(), config.highlightSupplies());
 		playerHider.setHiding(config.hidePlayers());
+		playerHider.setHidingBars(config.showPyromancerHealth() && snapshot.getPhase() == RoundPhase.WAITING);
 		roundAlerts.onTick(snapshot, advice, activityTracker.isInterrupted());
 
 		String result = resultTimer.update(raw);
@@ -238,6 +244,7 @@ public class EasyWintertodtPlugin extends Plugin
 		floatOverlay.setCountdown(config.floatingCount() && snapshot.getPhase() == RoundPhase.WAITING);
 		relightWindow.update(snapshot, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
 		floatOverlay.setRelight(config.floatingCount() && FloatModel.isRelightCounted(snapshot, settings, advice));
+		pyromancerOverlay.update(shown && snapshot.getPhase() == RoundPhase.ACTIVE);
 		boolean readable = shown && advice.getStep() != Step.UNREADABLE;
 		gameDisplayHider.update(config.hideGameDisplay(), readable && config.showPanel(), raw);
 		if (config.showStandTile())
@@ -261,8 +268,10 @@ public class EasyWintertodtPlugin extends Plugin
 		floatOverlay.setCountdown(false);
 		floatOverlay.setRelight(false);
 		relightWindow.reset();
+		pyromancerOverlay.clear();
 		standTile.clear();
 		playerHider.setHiding(false);
+		playerHider.setHidingBars(false);
 		gameDisplayHider.show();
 	}
 
