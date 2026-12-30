@@ -95,7 +95,8 @@ public interface EasyWintertodtConfig extends Config
 		name = "Goal",
 		description = "500, then burn: fletch just enough for 500 points, then burn plain roots.\n"
 				+ "Keep fletching: fletch every root for more points and rewards.\n"
-				+ "Never fletch: burn plain roots only. You do not need a knife.",
+				+ "Never fletch: burn plain roots only.\n"
+				+ "You do not need a knife.",
 		position = 0,
 		section = guidanceSection
 	)
@@ -108,7 +109,7 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "highlightNextStep",
 		name = "Highlight next step",
 		description = "Outline what to click next, in the arena and in your bag.\n"
-				+ "An arrow points to it while it is out of view,\n"
+				+ "An arrow points to it while it is out of view, "
 				+ "and the inventory tab is outlined while the bag is closed.",
 		position = 1,
 		section = guidanceSection
@@ -134,7 +135,9 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "glowSpeed",
 		name = "Glow speed",
-		description = "How fast the highlight glows. Low warmth glows faster. Solid does not glow.",
+		description = "How fast the highlight glows.\n"
+				+ "Low warmth glows faster.\n"
+				+ "Solid does not glow.",
 		position = 3,
 		section = guidanceSection
 	)
@@ -147,7 +150,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "highlightColor",
 		name = "Highlight colour",
-		description = "Colour of the next-step outline. Heal stays blue, and low warmth has its own colour.",
+		description = "Colour of the next-step outline.\n"
+				+ "Heal stays blue, and low warmth has its own colour.",
 		position = 4,
 		section = guidanceSection
 	)
@@ -200,7 +204,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "showRewards",
 		name = "Show rewards owed",
-		description = "Show the rewards you are owed over the reward cart in the camp,\n"
+		description = "Show the rewards you are owed over the reward cart in the camp, "
 				+ "and in a box next to the panel between rounds.",
 		position = 8,
 		section = guidanceSection
@@ -213,7 +217,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "showStandTile",
 		name = "Show where to stand",
-		description = "Outline the tile where snowfall and a breaking brazier are least likely to hit you,\n"
+		description = "Outline the tile where snowfall and a breaking brazier are least likely to hit you, "
 				+ "for what you are doing now.",
 		position = 9,
 		section = guidanceSection
@@ -264,7 +268,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "dosesWanted",
 		name = "Doses wanted",
-		description = "Rejuvenation potion doses to carry into a round. Fewer count as a missing supply.\n"
+		description = "Rejuvenation potion doses to carry into a round.\n"
+				+ "Fewer count as a missing supply.\n"
 				+ "0 never asks for a potion.",
 		position = 1,
 		section = suppliesSection
@@ -316,8 +321,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "lowWarmth",
 		name = "Low-warmth level",
-		description = "Warmth at which you are told to drink. 0 works it out from your Firemaking level,\n"
-				+ "warm clothing and the lit braziers.",
+		description = "Warmth at which you are told to drink.\n"
+				+ "0 works it out from your Firemaking level, warm clothing and the lit braziers.",
 		position = 2,
 		section = cuesSection
 	)
@@ -329,8 +334,9 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "soundLevel",
 		name = "Sounds",
-		description = "All plays every sound. Important only drops the idle sound. Off plays none,\n"
-				+ "but the RuneLite notification below is still sent if you switched it on.",
+		description = "All plays every sound.\n"
+				+ "Important only drops the idle sound.\n"
+				+ "Off plays none, but the RuneLite notification below is still sent if you switched it on.",
 		position = 0,
 		section = soundsSection
 	)
@@ -358,7 +364,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "roundStartSeconds",
 		name = "Round-start warning",
-		description = "Play a sound this long before the next round starts. 0 turns it off.",
+		description = "Play a sound this long before the next round starts.\n"
+				+ "0 turns it off.",
 		position = 2,
 		section = soundsSection
 	)
@@ -372,7 +379,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "idleTicks",
 		name = "Idle delay",
-		description = "Game ticks of doing nothing before the idle sound. A tick is 0.6 seconds.\n"
+		description = "Game ticks of doing nothing before the idle sound.\n"
+				+ "A tick is 0.6 seconds.\n"
 				+ "Interrupted actions sound at once.",
 		position = 3,
 		section = soundsSection
