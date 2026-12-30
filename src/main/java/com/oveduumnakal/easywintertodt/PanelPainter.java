@@ -71,6 +71,9 @@ final class PanelPainter
 	/** The card's height at scale 1. */
 	static final int H = 87;
 
+	/** The card's height at scale 1 without its bars. */
+	static final int SHORT_H = 50;
+
 	/** One flash of the edge, the Tithe Farm "Fast" pulse: under two a second. */
 	static final long FLASH_MILLIS = 600;
 
@@ -132,6 +135,21 @@ final class PanelPainter
 
 	/** The length of that plate's tail. */
 	static final double HEALTH_TAIL = 5;
+
+	/** The width of a bar on the plate above the player's head. */
+	private static final double OVERHEAD_BAR_W = 70;
+
+	/** The room right of a bar for its number. */
+	private static final double VALUE_W = 32;
+
+	/** How far the bars are moved to the left on the plate above the player's head. */
+	private static final double OVERHEAD_LEFT = 6;
+
+	/** The width of the plate with the bars above the player's head at scale 1. */
+	static final double BARS_W = 130;
+
+	/** The height of the plate with the bars above the player's head at scale 1. */
+	static final double BARS_H = 33;
 
 	/** The width of a bar. */
 	private static final double BAR_W = 120;
@@ -227,28 +245,65 @@ final class PanelPainter
 	 * @param m what to show
 	 * @param scale the size, where 1 is {@link #W} by {@link #H}
 	 * @param millis the time in milliseconds, for the flashing edge
+	 * @param bars whether the warmth and time bars are on it; without them it is {@link #SHORT_H} high
 	 */
-	void paint(Graphics2D graphics, PanelModel m, double scale, long millis)
+	void paint(Graphics2D graphics, PanelModel m, double scale, long millis, boolean bars)
 	{
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.scale(scale, scale);
 		smooth(g);
 
-		card(g, m, millis);
+		card(g, m, bars ? H : SHORT_H, millis);
 		if (m.isLobby())
 			lobby(g, m);
 		else
 			round(g, m, millis);
 
-		g.setColor(EDGE);
-		g.fill(new Rectangle2D.Double(12, 50.5, 166, 1));
-		warmthRow(g, m, 61.5);
-		if (m.isLobby())
-			countdownRow(g, m, 75.5);
-		else
-			energyRow(g, m, 75.5);
+		if (bars)
+		{
+			g.setColor(EDGE);
+			g.fill(new Rectangle2D.Double(12, 50.5, 166, 1));
+			rows(g, m, 61.5, BAR_W);
+		}
 
 		g.dispose();
+	}
+
+	/**
+	 * Draws the warmth and time bars on a plate of their own, for above the player's head.
+	 *
+	 * @param graphics the graphics to draw on; left as it was
+	 * @param m what to show
+	 * @param x the plate's left edge
+	 * @param y the plate's top edge
+	 * @param scale the size
+	 */
+	void paintBars(Graphics2D graphics, PanelModel m, double x, double y, double scale)
+	{
+		Graphics2D g = (Graphics2D) graphics.create();
+		g.translate(x, y);
+		g.scale(scale, scale);
+		smooth(g);
+		Tone tone = m.isWarmthLow() ? Tone.DANGER : Tone.NEUTRAL;
+		double inset = m.isWarmthLow() ? DANGER_EDGE / 2 : 0.5;
+		Shape plate = new RoundRectangle2D.Double(0, 0, BARS_W, BARS_H, 14, 14);
+		g.setColor(CARD);
+		g.fill(plate);
+		edge(g, plate, new RoundRectangle2D.Double(inset, inset, BARS_W - 2 * inset, BARS_H - 2 * inset, 14 - inset,
+			14 - inset), tone);
+		g.translate(-OVERHEAD_LEFT, 0);
+		rows(g, m, 9.5, OVERHEAD_BAR_W);
+		g.dispose();
+	}
+
+	/** The warmth bar and, 14 below it, the time bar: the energy in a round and the countdown between rounds. */
+	private void rows(Graphics2D g, PanelModel m, double y, double width)
+	{
+		warmthRow(g, m, y, width);
+		if (m.isLobby())
+			countdownRow(g, m, y + 14, width);
+		else
+			energyRow(g, m, y + 14, width);
 	}
 
 	/**
@@ -260,29 +315,34 @@ final class PanelPainter
 	 * @param x the box's left edge, next to the card's at 0
 	 * @param y the box's top edge, next to the card's at 0
 	 * @param scale the card's size
+	 * @param height the card's height at scale 1, which the box shares; a low one has no room for the title
 	 */
-	void paintRewards(Graphics2D graphics, int owed, int earned, double x, double y, double scale)
+	void paintRewards(Graphics2D graphics, int owed, int earned, double x, double y, double scale, int height)
 	{
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.translate(x, y);
 		g.scale(scale, scale);
 		smooth(g);
 		g.setColor(CARD);
-		g.fill(new RoundRectangle2D.Double(0, 0, REWARDS_W, H, 18, 18));
+		g.fill(new RoundRectangle2D.Double(0, 0, REWARDS_W, height, 18, 18));
 		g.setStroke(new BasicStroke(1f));
 		g.setColor(EDGE);
-		g.draw(new RoundRectangle2D.Double(0.5, 0.5, REWARDS_W - 1, H - 1, 18, 18));
+		g.draw(new RoundRectangle2D.Double(0.5, 0.5, REWARDS_W - 1, height - 1, 18, 18));
 
 		double room = REWARDS_W - 12;
 		String title = owed == 1 ? "Reward" : "Rewards";
 		Font titleFont = fit(title, regular, 10f, 8f, room);
-		text(g, title, (REWARDS_W - width(title, titleFont)) / 2, 17, titleFont, SUB);
-		icon(g, PanelIcon.REWARD, REWARDS_W / 2.0, 39, 0.95, 1f);
+		boolean low = height < H;
+		if (!low)
+			text(g, title, (REWARDS_W - width(title, titleFont)) / 2, 17, titleFont, SUB);
+
+		icon(g, PanelIcon.REWARD, REWARDS_W / 2.0, low ? 17 : 39, low ? 0.75 : 0.95, 1f);
 		String number = Integer.toString(owed);
 		Font numberFont = fit(number, bold, 16f, 10f, room);
-		text(g, number, (REWARDS_W - width(number, numberFont)) / 2, 75, numberFont, owed > 0 ? AMBER : SUB);
+		text(g, number, (REWARDS_W - width(number, numberFont)) / 2, height - (low ? 6 : 12), numberFont,
+			owed > 0 ? AMBER : SUB);
 		if (earned > 0)
-			earned(g, "+" + earned);
+			earned(g, "+" + earned, low ? 15 : 44);
 
 		g.dispose();
 	}
@@ -467,13 +527,13 @@ final class PanelPainter
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 	}
 
-	private void card(Graphics2D g, PanelModel m, long millis)
+	private void card(Graphics2D g, PanelModel m, int height, long millis)
 	{
 		g.setColor(CARD);
-		g.fill(new RoundRectangle2D.Double(0, 0, W, H, 18, 18));
+		g.fill(new RoundRectangle2D.Double(0, 0, W, height, 18, 18));
 		double inset = m.getTone() == Tone.DANGER ? DANGER_EDGE / 2 : 0.5;
-		edge(g, new RoundRectangle2D.Double(0, 0, W, H, 18, 18),
-			new RoundRectangle2D.Double(inset, inset, W - 2 * inset, H - 2 * inset, 18 - inset, 18 - inset),
+		edge(g, new RoundRectangle2D.Double(0, 0, W, height, 18, 18),
+			new RoundRectangle2D.Double(inset, inset, W - 2 * inset, height - 2 * inset, 18 - inset, 18 - inset),
 			m.getTone());
 		if (!m.isFlashing())
 			return;
@@ -481,7 +541,7 @@ final class PanelPainter
 		boolean cold = m.isWarmthLow() || m.getTone() == Tone.DANGER;
 		g.setStroke(new BasicStroke(2f));
 		g.setColor(alpha(cold ? danger : AMBER, (int) Math.round(255 * pulse(millis))));
-		g.draw(new RoundRectangle2D.Double(1, 1, W - 2, H - 2, 17, 17));
+		g.draw(new RoundRectangle2D.Double(1, 1, W - 2, height - 2, 17, 17));
 	}
 
 	/** The outline of a card. Low warmth also tints the card, so it stands out from every other step. */
@@ -632,14 +692,14 @@ final class PanelPainter
 	}
 
 	/** What the last round paid, on the lower right of the rewards box's crate. */
-	private void earned(Graphics2D g, String text)
+	private void earned(Graphics2D g, String text, double y)
 	{
 		Font font = size(bold, 12f);
 		double width = width(text, font) + 8;
 		double right = REWARDS_W - 5;
 		g.setColor(BADGE);
-		g.fill(new RoundRectangle2D.Double(right - width, 44, width, 15, 8, 8));
-		textRight(g, text, right - 4, 56, font, GREEN);
+		g.fill(new RoundRectangle2D.Double(right - width, y, width, 15, 8, 8));
+		textRight(g, text, right - 4, y + 12, font, GREEN);
 	}
 
 	private void tool(Graphics2D g, PanelIcon icon, boolean has, double cx)
@@ -689,29 +749,29 @@ final class PanelPainter
 		textRight(g, doses, right - 2, 46, font, has ? GREEN : AMBER);
 	}
 
-	private void warmthRow(Graphics2D g, PanelModel m, double y)
+	private void warmthRow(Graphics2D g, PanelModel m, double y, double width)
 	{
 		int warmth = m.getWarmth();
 		double share = warmth / 100.0;
 		flame(g, 15, y, warmth < 0 ? SUB : blend(WARMTH, share));
-		bar(g, y, share, WARMTH);
+		bar(g, BAR_X, y, width, share, blend(WARMTH, share * DEEPER), blend(WARMTH, share));
 		if (warmth >= 0 && m.getWarmthGain() > 0)
-			gain(g, y, share, Math.min(1, share + m.getWarmthGain() / 100.0));
+			gain(g, y, width, share, Math.min(1, share + m.getWarmthGain() / 100.0));
 
-		mark(g, y, m.getWarmthMark() / 100.0);
-		value(g, y, percent(warmth), m.isWarmthLow() ? danger : TEXT);
+		mark(g, y, width, m.getWarmthMark() / 100.0);
+		value(g, y, width, percent(warmth), m.isWarmthLow() ? danger : TEXT);
 	}
 
-	private void energyRow(Graphics2D g, PanelModel m, double y)
+	private void energyRow(Graphics2D g, PanelModel m, double y, double room)
 	{
 		flake(g, 15, y, ICE);
 		int seconds = m.getSecondsLeft();
 		String left = seconds < 0 ? "" : "~" + clockText(seconds);
-		double width = left.isEmpty() ? BAR_W : BAR_W - TIME_W;
+		double width = left.isEmpty() ? room : room - TIME_W;
 		double share = m.getEnergy() / 100.0;
 		bar(g, BAR_X, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
-		textRight(g, left, 26 + BAR_W, y + 3.8, size(medium, 10.5f), SUB);
-		value(g, y, percent(m.getEnergy()), TEXT);
+		textRight(g, left, BAR_X + room, y + 3.8, size(medium, 10.5f), SUB);
+		value(g, y, room, percent(m.getEnergy()), TEXT);
 	}
 
 	private static String clockText(int seconds)
@@ -719,13 +779,13 @@ final class PanelPainter
 		return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
 	}
 
-	private void countdownRow(Graphics2D g, PanelModel m, double y)
+	private void countdownRow(Graphics2D g, PanelModel m, double y, double width)
 	{
 		long left = m.getCountdown();
 		clock(g, 15, y);
-		bar(g, BAR_X, y, BAR_W, Math.min(1, left / COUNTDOWN_FULL), SUB, SUB);
+		bar(g, BAR_X, y, width, Math.min(1, left / COUNTDOWN_FULL), SUB, SUB);
 		String text = left < 0 ? PanelModels.UNKNOWN : clockText((int) ((left + 999) / 1000));
-		value(g, y, text, TEXT);
+		value(g, y, width, text, TEXT);
 	}
 
 	private static String percent(int value)
@@ -752,12 +812,6 @@ final class PanelPainter
 			(int) Math.round(from.getBlue() + (to.getBlue() - from.getBlue()) * part));
 	}
 
-	/** A bar whose colours follow how full it is, a little deeper towards its left end. */
-	private void bar(Graphics2D g, double y, double share, Color[] colors)
-	{
-		bar(g, BAR_X, y, BAR_W, share, blend(colors, share * DEEPER), blend(colors, share));
-	}
-
 	/** A bar's track and, unless the share is below 0, its fill, which never shrinks past a dot. */
 	private void bar(Graphics2D g, double x, double y, double width, double share, Color left, Color right)
 	{
@@ -772,34 +826,34 @@ final class PanelPainter
 	}
 
 	/** The part of the warmth bar that the hovered potion or food would fill, see-through next to what is there. */
-	private static void gain(Graphics2D g, double y, double from, double to)
+	private static void gain(Graphics2D g, double y, double width, double from, double to)
 	{
-		double left = 26 + Math.max(4, BAR_W * from);
-		double right = 26 + BAR_W * to;
+		double left = BAR_X + Math.max(4, width * from);
+		double right = BAR_X + width * to;
 		if (right <= left)
 			return;
 
-		Area ahead = new Area(new RoundRectangle2D.Double(26, y - 2, right - 26, 4, 4, 4));
+		Area ahead = new Area(new RoundRectangle2D.Double(BAR_X, y - 2, right - BAR_X, 4, 4, 4));
 		ahead.intersect(new Area(new Rectangle2D.Double(left, y - 2, right - left, 4)));
 		g.setColor(alpha(blend(WARMTH, to), GAIN_ALPHA));
 		g.fill(ahead);
 	}
 
-	private void mark(Graphics2D g, double y, double share)
+	private void mark(Graphics2D g, double y, double width, double share)
 	{
 		if (share <= 0)
 			return;
 
-		double x = 26 + 120 * share;
+		double x = BAR_X + width * share;
 		g.setColor(MARK_GAP);
 		g.fill(new Rectangle2D.Double(x - 1.2, y - 3, 2.4, 6));
 		g.setColor(TEXT);
 		g.fill(new Rectangle2D.Double(x - 0.6, y - 3.5, 1.2, 7));
 	}
 
-	private void value(Graphics2D g, double y, String text, Color color)
+	private void value(Graphics2D g, double y, double width, String text, Color color)
 	{
-		textRight(g, text, RIGHT, y + 3.8, size(medium, 10.5f), color);
+		textRight(g, text, BAR_X + width + VALUE_W, y + 3.8, size(medium, 10.5f), color);
 	}
 
 	private void icon(Graphics2D g, PanelIcon icon, double cx, double cy, double scale, float alpha)

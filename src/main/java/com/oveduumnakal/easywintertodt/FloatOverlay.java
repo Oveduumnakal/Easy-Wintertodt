@@ -103,10 +103,11 @@ final class FloatOverlay extends Overlay
 	private final CardPlace place = new CardPlace();
 	private TileObject placedAt;
 	private final StandTile stand;
+	private final BarsOverlay bars;
 
 	@Inject
 	FloatOverlay(Client client, PanelPainter painter, ArenaTracker arena, Countdown countdown,
-			RelightWindow relight, StandTile stand)
+			RelightWindow relight, StandTile stand, BarsOverlay bars)
 	{
 		this.client = client;
 		this.painter = painter;
@@ -114,6 +115,7 @@ final class FloatOverlay extends Overlay
 		this.countdown = countdown;
 		this.relight = relight;
 		this.stand = stand;
+		this.bars = bars;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_SCENE);
 		setPriority(PRIORITY_HIGH);
@@ -220,13 +222,17 @@ final class FloatOverlay extends Overlay
 		painter.paintFloat(graphics, model, tip.getX(), tip.getY() - bob(now), scale, aside);
 	}
 
-	/** The player and, while they still have to go there, the tile to stand on. */
+	/** The player, the bars above them and, while they still have to go there, the tile to stand on. */
 	List<Rectangle2D> keptInSight()
 	{
 		List<Rectangle2D> kept = new ArrayList<>();
 		Player player = client.getLocalPlayer();
 		if (player == null)
 			return kept;
+
+		Rectangle2D overhead = bars.box();
+		if (overhead != null)
+			kept.add(overhead);
 
 		LocalPoint feet = player.getLocalLocation();
 		Shape ground = Perspective.getCanvasTilePoly(client, feet);

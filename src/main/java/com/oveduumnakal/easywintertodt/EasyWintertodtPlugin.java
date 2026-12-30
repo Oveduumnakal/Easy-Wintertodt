@@ -89,6 +89,12 @@ public class EasyWintertodtPlugin extends Plugin
 	private FloatOverlay floatOverlay;
 
 	@Inject
+	private BarsOverlay barsOverlay;
+
+	@Inject
+	private WarmthBarHider warmthBarHider;
+
+	@Inject
 	private PyromancerOverlay pyromancerOverlay;
 
 	@Inject
@@ -142,6 +148,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.add(gameDisplayHider);
 		overlayManager.add(standOverlay);
 		overlayManager.add(pyromancerOverlay);
+		overlayManager.add(barsOverlay);
 		overlayManager.add(floatOverlay);
 		overlayManager.add(stepPanel);
 		overlayManager.add(edgeArrow);
@@ -160,6 +167,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.remove(gameDisplayHider);
 		overlayManager.remove(standOverlay);
 		overlayManager.remove(pyromancerOverlay);
+		overlayManager.remove(barsOverlay);
 		overlayManager.remove(floatOverlay);
 		overlayManager.remove(stepPanel);
 		overlayManager.remove(edgeArrow);
@@ -246,6 +254,7 @@ public class EasyWintertodtPlugin extends Plugin
 		floatOverlay.setRelight(config.floatingCount() && FloatModel.isRelightCounted(snapshot, settings, advice));
 		pyromancerOverlay.update(shown && snapshot.getPhase() == RoundPhase.ACTIVE);
 		boolean readable = shown && advice.getStep() != Step.UNREADABLE;
+		warmthBarHider.setHiding(barsOverlay.isShown() && readable && snapshot.getWarmth() >= 0);
 		gameDisplayHider.update(config.hideGameDisplay(), readable && config.showPanel(), raw);
 		if (config.showStandTile())
 			standTile.update(advice.getStep());
@@ -269,6 +278,7 @@ public class EasyWintertodtPlugin extends Plugin
 		floatOverlay.setRelight(false);
 		relightWindow.reset();
 		pyromancerOverlay.clear();
+		warmthBarHider.setHiding(false);
 		standTile.clear();
 		playerHider.setHiding(false);
 		playerHider.setHidingBars(false);

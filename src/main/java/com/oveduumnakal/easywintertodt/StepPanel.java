@@ -65,7 +65,7 @@ class StepPanel extends Overlay
 		setPosition(OverlayPosition.TOP_CENTER);
 		setPriority(PRIORITY_HIGH);
 		setResizable(true);
-		setMinimumSize((int) Math.round(PanelPainter.H * PanelResize.MIN_SCALE));
+		setMinimumSize((int) Math.round(PanelPainter.SHORT_H * PanelResize.MIN_SCALE));
 	}
 
 	/**
@@ -96,45 +96,61 @@ class StepPanel extends Overlay
 		this.model = model;
 	}
 
+	/**
+	 * What to show at a moment: this tick's facts with the clocks run on, and what the hovered potion or food adds.
+	 *
+	 * @param now the time in milliseconds
+	 * @return the card, or null for nothing
+	 */
+	PanelModel current(long now)
+	{
+		PanelModel shown = model;
+		if (shown == null)
+			return null;
+
+		PanelModel.PanelModelBuilder builder = shown.toBuilder();
+		if (shown.isLobby())
+			builder.countdown(countdown.left(now));
+		else
+			builder.secondsLeft(timeLeft.seconds(now));
+
+		int gain = hovered.gain();
+		if (gain > 0)
+			builder.warmthGain(gain);
+
+		return builder.build();
+	}
+
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		PanelModel shown = model;
+		long now = System.currentTimeMillis();
+		PanelModel shown = current(now);
 		if (shown == null || !config.showPanel())
 			return null;
 
 		painter.setDanger(config.dangerColor());
+		boolean bars = config.barsPosition() == BarsPosition.UI;
+		int height = bars ? PanelPainter.H : PanelPainter.SHORT_H;
+		Dimension turned = resize.setHeight(height);
+		if (turned != null && getPreferredSize() != null)
+			setPreferredSize(turned);
+
 		Dimension preferred = getPreferredSize();
 		Dimension size = resize.update(preferred);
 		if (preferred != null && !preferred.equals(size))
 			setPreferredSize(size);
 
-		long now = System.currentTimeMillis();
-		if (shown.isLobby())
-			shown = shown.toBuilder()
-					.countdown(countdown.left(now))
-					.build();
-		else
-			shown = shown.toBuilder()
-					.secondsLeft(timeLeft.seconds(now))
-					.build();
-
-		int gain = hovered.gain();
-		if (gain > 0)
-			shown = shown.toBuilder()
-					.warmthGain(gain)
-					.build();
-
 		int viewLeft = client.getViewportXOffset();
 		setPosition(place(display.rightEdge(), viewLeft + (client.getViewportWidth() - size.width) / 2));
 		double scale = resize.scale();
-		painter.paint(graphics, shown, scale, now);
+		painter.paint(graphics, shown, scale, now, bars);
 		if (shown.isLobby() && shown.getRewards() >= 0)
 		{
 			int viewRight = viewLeft + client.getViewportWidth();
-			Point2D spot = RewardsPlace.of(corner(), getBounds().x, viewRight, scale);
+			Point2D spot = RewardsPlace.of(corner(), getBounds().x, viewRight, scale, height);
 			painter.paintRewards(graphics, shown.getRewards(), shown.getRewardsEarned(), spot.getX(), spot.getY(),
-					scale);
+					scale, height);
 		}
 
 		return size;
