@@ -28,9 +28,9 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 /**
- * Turns the game's wait for the next round, counted in game ticks of 0.6 seconds, into seconds that pass one by one.
+ * Turns the game's wait for the next round, counted in game ticks of 0.6 seconds, into a clock that runs down evenly.
  * Between ticks it runs on the real clock, and each new tick count only nudges it, so no second is skipped.
- * The panel and the floating card share one, so they always show the same second.
+ * The panel and the floating card share one, so they always show the same time.
  */
 @Singleton
 final class Countdown
@@ -90,16 +90,13 @@ final class Countdown
 	}
 
 	/**
-	 * The seconds left, rounded up.
+	 * The time left.
 	 *
 	 * @param now the time in milliseconds
-	 * @return the seconds, or -1 when not counting
+	 * @return the milliseconds, or -1 when not counting
 	 */
-	int seconds(long now)
+	long left(long now)
 	{
-		if (end < 0)
-			return -1;
-
-		return (int) Math.max(0, (end - now + 999) / 1000);
+		return end < 0 ? -1 : Math.max(0, end - now);
 	}
 }

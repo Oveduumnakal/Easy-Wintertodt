@@ -30,8 +30,6 @@ final class PanelModels
 	/** Shown in place of a number that cannot be read. */
 	static final String UNKNOWN = "\u2013";
 
-	private static final int ROUND_TO = 5;
-
 	private PanelModels()
 	{
 	}
@@ -69,14 +67,14 @@ final class PanelModels
 			.warmthMark(mark)
 			.warmthLow(warmth >= 0 && warmth < mark)
 			.energy(percent(s.getEnergy()))
-			.countdown(lobby && s.getSecondsToStart() > 0 ? s.getSecondsToStart() : -1)
+			.countdown(lobby && s.getSecondsToStart() > 0 ? s.getSecondsToStart() * 1000L : -1)
 			.axe(s.isAxe())
 			.knife(s.isKnife())
 			.tinderbox(s.isTinderbox())
 			.hammer(s.isHammer())
 			.showHammer(settings.isNeedHammer())
 			.showKnife(settings.isNeedKnife())
-			.secondsLeft(s.isForecastMeasured() ? rounded(s.getSecondsLeft()) : -1)
+			.secondsLeft(s.isForecastMeasured() ? s.getSecondsLeft() : -1)
 			.doses(s.getDoses())
 			.dosesWanted(settings.getDosesWanted())
 			.noPotion(a.isNoPotion())
@@ -99,12 +97,6 @@ final class PanelModels
 			return points + " \u00b7 " + RoundResult.rewards(points);
 
 		return points + " / " + FletchPlan.GOAL;
-	}
-
-	/** To the nearest 5 seconds, since the estimate is no better than that. */
-	private static int rounded(int seconds)
-	{
-		return seconds < 0 ? -1 : (seconds + ROUND_TO / 2) / ROUND_TO * ROUND_TO;
 	}
 
 	private static double share(int points)

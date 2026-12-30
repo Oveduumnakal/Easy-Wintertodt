@@ -93,7 +93,7 @@ public class PanelModelsTest
 			.secondsLeft(43)
 			.forecastMeasured(true)
 			.build();
-		assertEquals(45, of(s, FaceFixtures.advice(Step.FEED)).getSecondsLeft());
+		assertEquals(43, of(s, FaceFixtures.advice(Step.FEED)).getSecondsLeft());
 		assertEquals(-1, of(s.toBuilder()
 			.forecastMeasured(false)
 			.build(), FaceFixtures.advice(Step.FEED)).getSecondsLeft());
@@ -133,7 +133,7 @@ public class PanelModelsTest
 		PanelModel m = PanelModels.of(FaceFixtures.waiting(42), FaceFixtures.advice(Step.PREP), SETTINGS, false,
 			"612 points, +22% extra roll");
 		assertTrue(m.isLobby());
-		assertEquals(42, m.getCountdown());
+		assertEquals(42_000, m.getCountdown());
 		assertEquals("612 points, +22% extra roll", m.getResult());
 		assertEquals(-1, of(FaceFixtures.waiting(0), FaceFixtures.advice(Step.READY)).getCountdown());
 		assertEquals(-1, of(FaceFixtures.active(), FaceFixtures.advice(Step.CHOP)).getCountdown());

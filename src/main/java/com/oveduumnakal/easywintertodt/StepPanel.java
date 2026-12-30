@@ -46,6 +46,7 @@ class StepPanel extends Overlay
 	private final EasyWintertodtConfig config;
 	private final PanelResize resize = new PanelResize();
 	private final Countdown countdown;
+	private final TimeLeft timeLeft = new TimeLeft();
 	private final PanelPainter painter;
 	private final GameDisplayHider display;
 	private final HoveredWarmth hovered;
@@ -80,17 +81,18 @@ class StepPanel extends Overlay
 	/** Shows nothing and forgets the countdown. */
 	void clear()
 	{
-		model = null;
+		setModel(null);
 		countdown.reset();
 	}
 
 	/**
-	 * Sets what the card shows from the next frame on.
+	 * Sets what the card shows from the next frame on. Call once a game tick, on the client thread.
 	 *
 	 * @param model the card, or null to show nothing
 	 */
 	void setModel(PanelModel model)
 	{
+		timeLeft.update(model == null ? -1 : model.getSecondsLeft(), System.currentTimeMillis());
 		this.model = model;
 	}
 
@@ -110,7 +112,11 @@ class StepPanel extends Overlay
 		long now = System.currentTimeMillis();
 		if (shown.isLobby())
 			shown = shown.toBuilder()
-					.countdown(countdown.seconds(now))
+					.countdown(countdown.left(now))
+					.build();
+		else
+			shown = shown.toBuilder()
+					.secondsLeft(timeLeft.seconds(now))
 					.build();
 
 		int gain = hovered.gain();

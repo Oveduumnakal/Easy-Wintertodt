@@ -102,7 +102,7 @@ public class PanelPainterTest
 			.showHammer(true)
 			.dosesWanted(28)
 			.doses(27)
-			.countdown(6000)
+			.countdown(6_000_000)
 			.warmItems(-1)
 			.build();
 		PanelModel result = lobby.toBuilder()

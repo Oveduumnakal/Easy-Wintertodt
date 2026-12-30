@@ -47,14 +47,14 @@ public class CountdownTest
 				countdown.update(100 - (int) (now / 600), now + jitter);
 			}
 
-			int seconds = countdown.seconds(now);
+			int seconds = (int) ((countdown.left(now) + 999) / 1000);
 			assertTrue(last + " then " + seconds, seconds == last || seconds == last - 1);
 			last = seconds;
 		}
 
 		countdown.update(0, 60_000);
-		assertTrue(countdown.seconds(60_000) <= 1);
-		assertEquals(0, countdown.seconds(61_000));
+		assertTrue(countdown.left(60_000) <= 1000);
+		assertEquals(0, countdown.left(61_000));
 	}
 
 	/** A count that is far off, as after joining another world, is taken over at once. */
@@ -62,20 +62,20 @@ public class CountdownTest
 	public void bigDifferenceJumps()
 	{
 		countdown.update(100, 0);
-		assertEquals(60, countdown.seconds(0));
+		assertEquals(60_000, countdown.left(0));
 		countdown.update(20, 600);
-		assertEquals(12, countdown.seconds(600));
+		assertEquals(12_000, countdown.left(600));
 	}
 
 	@Test
 	public void notCounting()
 	{
-		assertEquals(-1, countdown.seconds(0));
+		assertEquals(-1, countdown.left(0));
 		countdown.update(100, 0);
 		countdown.update(0, 600);
-		assertEquals(-1, countdown.seconds(600));
+		assertEquals(-1, countdown.left(600));
 		countdown.update(100, 0);
 		countdown.reset();
-		assertEquals(-1, countdown.seconds(0));
+		assertEquals(-1, countdown.left(0));
 	}
 }

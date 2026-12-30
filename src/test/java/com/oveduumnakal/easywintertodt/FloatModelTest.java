@@ -136,11 +136,12 @@ public class FloatModelTest
 	{
 		assertNull(FloatModel.start(-1));
 		assertNull(FloatModel.start(0));
-		assertNull(FloatModel.start(6));
-		assertEquals("5", FloatModel.start(5).getNumber());
-		assertEquals(1, FloatModel.start(5).getSolid(), 0);
+		assertNull(FloatModel.start(5001));
+		assertEquals("5", FloatModel.start(5000).getNumber());
+		assertEquals(1, FloatModel.start(5000).getSolid(), 0);
+		assertEquals("5", FloatModel.start(4500).getNumber());
+		assertEquals(0.9, FloatModel.start(4500).getSolid(), 1e-9);
 		assertEquals("1", FloatModel.start(1).getNumber());
-		assertEquals(0.2, FloatModel.start(1).getSolid(), 1e-9);
 	}
 
 	@Test
