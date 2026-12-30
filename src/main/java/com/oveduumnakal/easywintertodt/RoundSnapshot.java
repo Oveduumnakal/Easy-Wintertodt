@@ -108,6 +108,12 @@ class RoundSnapshot
 	/** The pyromancer of the player's brazier is down. */
 	boolean myPyromancerDown;
 
+	/**
+	 * The player's brazier went out so shortly ago that somebody else will light it before the player can get there,
+	 * from {@code RelightWindow}.
+	 */
+	boolean relightOutOfReach;
+
 	/** How many braziers are burning. */
 	int litBraziers;
 

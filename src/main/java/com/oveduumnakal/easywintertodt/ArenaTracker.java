@@ -91,6 +91,7 @@ final class ArenaTracker
 	private WorldPoint player;
 	private NPC downedPyromancer;
 	private NPC brewma;
+	private boolean sentToLitBrazier;
 
 	@Inject
 	ArenaTracker(Client client, ClientThread clientThread)
@@ -192,7 +193,20 @@ final class ArenaTracker
 	{
 		player = at;
 		choice.update(at, braziers.keySet(), activity, roundStart);
+		if (sentToLitBrazier)
+			takeLitBrazierBeside();
+
 		refresh();
+	}
+
+	/**
+	 * Sets whether the player is being sent to a lit brazier, which becomes theirs as soon as they stand beside it.
+	 *
+	 * @param sent true while the card says to use a lit brazier
+	 */
+	void setSentToLitBrazier(boolean sent)
+	{
+		sentToLitBrazier = sent;
 	}
 
 	/**
@@ -366,6 +380,7 @@ final class ArenaTracker
 	{
 		choice.reset();
 		player = null;
+		sentToLitBrazier = false;
 		refresh();
 	}
 
@@ -456,6 +471,18 @@ final class ArenaTracker
 
 		people.add(npc);
 		return true;
+	}
+
+	private void takeLitBrazierBeside()
+	{
+		for (Map.Entry<WorldPoint, GameObject> brazier : braziers.entrySet())
+		{
+			GameObject object = brazier.getValue();
+			int beside = (object.sizeX() - 1) / 2 + 1;
+			if (object.getId() == WintertodtIds.BRAZIER_LIT && player != null
+					&& player.distanceTo2D(brazier.getKey()) <= beside)
+				choice.choose(brazier.getKey());
+		}
 	}
 
 	private GameObject mine()

@@ -304,7 +304,7 @@ public class StepAdvisorTest
 		check(stuck, Step.MOVE_BRAZIER, "Use lit brazier", "10 left", Target.LIT_BRAZIER);
 		check(stuck.toBuilder()
 				.otherBrazierLit(false)
-				.build(), Step.WAIT_BRAZIER, "Wait for brazier", "10 left", Target.MY_BRAZIER);
+				.build(), Step.MAKE_SPACE, "Make space", "", Target.CRATE_POTION, Target.HERB_ROOTS);
 		check(stuck.toBuilder()
 				.myBrazier(BrazierState.LIT)
 				.myPyromancerDown(false)
@@ -803,6 +803,167 @@ public class StepAdvisorTest
 		return s.toBuilder()
 				.warmth(warmth)
 				.build();
+	}
+
+	/** While somebody else will light it first: no tinderbox to fetch and no quiet outline either. */
+	@Test
+	public void noRelightCueFromOutOfReach()
+	{
+		RoundSnapshot out = Snapshots.holding(525, 25, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.otherBrazierLit(false)
+				.tinderbox(false)
+				.build();
+		assertEquals(Step.WAIT_BRAZIER, advise(out.toBuilder()
+				.relightOutOfReach(true)
+				.build()).getStep());
+		assertEquals(Step.GET, advise(out).getStep());
+
+		advisor.reset();
+		RoundSnapshot gathering = Snapshots.holding(25, 5, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.build();
+		Advice hidden = advise(gathering.toBuilder()
+				.relightOutOfReach(true)
+				.build());
+		assertTrue(hidden.getOutlines().isEmpty());
+		assertEquals(EnumSet.of(Target.MY_BRAZIER), advise(gathering).getOutlines());
+	}
+
+	/** With "Relight and repair" off a round's start asks for no light, and nowhere for a tinderbox. */
+	@Test
+	public void cuesOffNeverAsksForALight()
+	{
+		settings = settings.toBuilder()
+				.brazierCues(false)
+				.build();
+		RoundSnapshot start = Snapshots.active()
+				.toBuilder()
+				.points(0)
+				.myBrazier(BrazierState.UNLIT)
+				.build();
+		check(start, Step.CHOP, "Chop", "25 left", Target.ROOTS);
+		assertTrue(advise(start).getOutlines().isEmpty());
+
+		RoundSnapshot bare = start.toBuilder()
+				.tinderbox(false)
+				.build();
+		check(bare, Step.CHOP, "Chop", "25 left", Target.ROOTS);
+		assertTrue(advise(bare).getSupplies().isEmpty());
+		check(bare.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.build(), Step.READY, "Ready", "", Target.MY_BRAZIER);
+	}
+
+	/** Alone, nobody else can help: after the short wait a root makes room for a potion to heal her with. */
+	@Test
+	public void aStrandedPlayerGetsAPotionToHealThePyromancer()
+	{
+		RoundSnapshot stuck = stranded();
+		for (int i = 0; i < 9; i++)
+			assertEquals(Step.WAIT_BRAZIER, advise(stuck).getStep());
+
+		check(stuck, Step.MAKE_SPACE, "Make space", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		assertEquals("Drop 2 roots", advise(stuck).getHint());
+
+		RoundSnapshot roomForTwo = stuck.toBuilder()
+				.roots(23)
+				.freeSlots(2)
+				.build();
+		check(roomForTwo, Step.GET, "Get a potion", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(roomForTwo.toBuilder()
+				.unfinishedPotions(1)
+				.freeSlots(1)
+				.build(), Step.GET, "Get a potion", "", Target.HERB_ROOTS);
+		check(roomForTwo.toBuilder()
+				.unfinishedPotions(1)
+				.herbs(1)
+				.freeSlots(0)
+				.build(), Step.GET, "Get a potion", "", Target.BAG_MIX);
+
+		RoundSnapshot dosed = roomForTwo.toBuilder()
+				.doses(4)
+				.freeSlots(1)
+				.inCorner(false)
+				.inSafeArea(true)
+				.build();
+		check(dosed, Step.HEAL, "Heal pyromancer", "+75", Target.PYROMANCER);
+		check(dosed.toBuilder()
+				.myPyromancerDown(false)
+				.inCorner(true)
+				.inSafeArea(false)
+				.build(), Step.RELIGHT, "Relight brazier", "+25", Target.MY_BRAZIER);
+	}
+
+	@Test
+	public void noPotionTripWhileSomethingElseWillDo()
+	{
+		assertStaysAt(Step.MOVE_BRAZIER, stranded().toBuilder()
+				.otherBrazierLit(true)
+				.build(), settings);
+		assertStaysAt(Step.RELIGHT, stranded().toBuilder()
+				.myPyromancerDown(false)
+				.build(), settings);
+		assertStaysAt(Step.WAIT_BRAZIER, stranded(), settings.toBuilder()
+				.healCue(false)
+				.build());
+		assertStaysAt(Step.WAIT_BRAZIER, stranded().toBuilder()
+				.secondsLeft(15)
+				.build(), settings);
+		assertStaysAt(Step.WAIT_BRAZIER, stranded().toBuilder()
+				.roots(20)
+				.freeSlots(5)
+				.secondsLeft(40)
+				.build(), settings);
+	}
+
+	@Test
+	public void thePotionTripEndsWhenAnotherBrazierIsLit()
+	{
+		RoundSnapshot stuck = stranded();
+		for (int i = 0; i < 10; i++)
+			advise(stuck);
+
+		assertEquals(Step.MAKE_SPACE, advise(stuck).getStep());
+		assertEquals(Step.MOVE_BRAZIER, advise(stuck.toBuilder()
+				.otherBrazierLit(true)
+				.build()).getStep());
+	}
+
+	/** Fletching still comes first: only a player with nothing left to do but wait is sent off. */
+	@Test
+	public void aStrandedPlayerFletchesBeforeAnyPotionTrip()
+	{
+		assertStaysAt(Step.FLETCH, stranded().toBuilder()
+				.points(200)
+				.build(), settings);
+	}
+
+	/** A full bag with nothing to fletch, the brazier out, its pyromancer down, no dose and no other brazier lit. */
+	private static RoundSnapshot stranded()
+	{
+		return Snapshots.holding(525, 25, 0)
+				.toBuilder()
+				.myBrazier(BrazierState.UNLIT)
+				.myPyromancerDown(true)
+				.doses(0)
+				.otherBrazierLit(false)
+				.build();
+	}
+
+	/** The step a player held at after the wait, from a fresh start. */
+	private void assertStaysAt(Step step, RoundSnapshot s, AdvisorSettings with)
+	{
+		advisor.reset();
+		settings = with;
+		Advice advice = null;
+		for (int i = 0; i < 30; i++)
+			advice = advise(s);
+
+		assertEquals(step, advice.getStep());
+		settings = Snapshots.settings();
 	}
 
 	private Advice advise(RoundSnapshot s)

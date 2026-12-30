@@ -82,6 +82,9 @@ final class StepAdvisor
 	private boolean scored;
 	private boolean waiting;
 	private boolean lowWarmth;
+
+	/** The player was sent for a potion to heal the pyromancer with, having no other brazier to use. */
+	private boolean healTrip;
 	private int knownPoints = -1;
 	private int lastWarmth = -1;
 	private int stuckSince = -1;
@@ -102,6 +105,7 @@ final class StepAdvisor
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
+		healTrip = false;
 		knownPoints = -1;
 		lastWarmth = -1;
 		stuckSince = -1;
@@ -187,6 +191,7 @@ final class StepAdvisor
 		updateXpOnly(s);
 		updateProcessing(s);
 		updateWaiting(s);
+		updateHealTrip(s, settings);
 		Advice advice = choose(s, settings);
 		String hint = advice.getHint().isEmpty() ? pointsHint(s) : advice.getHint();
 		return advice.toBuilder()
@@ -205,15 +210,18 @@ final class StepAdvisor
 		if (lowWarmth && !isWorthFeeding(s))
 			return warmUp(s, settings);
 
-		if (settings.isHealCue() && s.isInCorner() && s.isMyPyromancerDown() && s.getDoses() > 0)
+		if (settings.isHealCue() && (s.isInCorner() || healTrip) && s.isMyPyromancerDown() && s.getDoses() > 0)
 			return card(Step.HEAL, "Heal pyromancer", "+" + HEAL_POINTS, Tone.HEAL, PanelIcon.POTION,
 					EnumSet.of(Target.PYROMANCER));
+
+		if (healTrip && s.getDoses() == 0)
+			return potionForHeal(s);
 
 		if (processing && canRepair(s, settings))
 			return card(Step.REPAIR, "Fix brazier", "+" + FIX_POINTS, Tone.ACTION, PanelIcon.HAMMER,
 					EnumSet.of(Target.MY_BRAZIER));
 
-		if (processing && canRelight(s, settings))
+		if (processing && offersRelight(s, settings))
 			return card(Step.RELIGHT, "Relight brazier", "+" + FIX_POINTS, Tone.ACTION, PanelIcon.TINDERBOX,
 					EnumSet.of(Target.MY_BRAZIER));
 
@@ -223,7 +231,7 @@ final class StepAdvisor
 
 	private Advice bagAdvice(RoundSnapshot s, AdvisorSettings settings)
 	{
-		return processing ? emptyBag(s, settings) : fillBag(s);
+		return processing ? emptyBag(s, settings) : fillBag(s, settings);
 	}
 
 	/**
@@ -276,6 +284,26 @@ final class StepAdvisor
 			stuckSince = -1;
 		else if (stuckSince < 0)
 			stuckSince = s.getTick();
+	}
+
+	/**
+	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait a
+	 * full bag makes way for a potion to heal her with, while there is time for the trip.
+	 */
+	private void updateHealTrip(RoundSnapshot s, AdvisorSettings settings)
+	{
+		BrazierState brazier = s.getMyBrazier();
+		boolean stranded = settings.isHealCue()
+				&& processing
+				&& (brazier == BrazierState.UNLIT || brazier == BrazierState.UNKNOWN)
+				&& s.isMyPyromancerDown()
+				&& !s.isOtherBrazierLit();
+		if (!stranded)
+			healTrip = false;
+		else if (s.getDoses() == 0 && s.getFreeSlots() == 0 && fletchesNow(s) == 0 && stuckSince >= 0
+				&& s.getTick() - stuckSince >= STUCK_TICKS
+				&& hasTime(s, Timings.POTION_TRIP + Timings.LIGHT + Timings.FEED))
+			healTrip = true;
 	}
 
 	private void updateXpOnly(RoundSnapshot s)
@@ -519,9 +547,14 @@ final class StepAdvisor
 		return card(Step.FEED, "Feed", number, Tone.ACTION, icon, EnumSet.of(Target.MY_BRAZIER));
 	}
 
-	private Advice fillBag(RoundSnapshot s)
+	private Advice fillBag(RoundSnapshot s, AdvisorSettings settings)
 	{
-		if (!scored && s.getMyBrazier() == BrazierState.UNLIT && !s.isMyPyromancerDown())
+		boolean lightFirst = !scored
+				&& settings.isBrazierCues()
+				&& s.getMyBrazier() == BrazierState.UNLIT
+				&& !s.isMyPyromancerDown()
+				&& !s.isRelightOutOfReach();
+		if (lightFirst)
 		{
 			if (!s.isTinderbox() && hasTime(s, Timings.TOOL_TRIP + Timings.LIGHT))
 				return fetch(s, Target.CRATE_TINDERBOX, "Get a tinderbox", PanelIcon.TINDERBOX);
@@ -569,13 +602,12 @@ final class StepAdvisor
 		if (s.getFood() > 0)
 			return card(Step.DRINK, "Eat food", number, Tone.DANGER, PanelIcon.FOOD, EnumSet.of(Target.BAG_FOOD));
 
-		boolean canMix = s.getUnfinishedPotions() > 0 && s.getHerbs() > 0;
-		if (!canMix && !s.isInSafeArea())
+		if (!canMix(s) && !s.isInSafeArea())
 			return card(Step.GO_SAFE, "Go to safe area", number, Tone.DANGER, PanelIcon.POTION,
 					EnumSet.of(s.getUnfinishedPotions() > 0 ? Target.HERB_ROOTS : Target.CRATE_POTION));
 
-		int slots = (s.getUnfinishedPotions() > 0 ? 0 : 1) + (s.getHerbs() > 0 ? 0 : 1) - s.getFreeSlots();
-		if (!canMix && slots > 0)
+		int slots = slotsForPotion(s);
+		if (slots > 0)
 		{
 			return makeSpace(drop(s, slots)).toBuilder()
 					.number(number)
@@ -584,10 +616,42 @@ final class StepAdvisor
 					.build();
 		}
 
-		Set<Target> targets = canMix
-				? EnumSet.of(Target.BAG_MIX)
-				: SupplyCheck.potionSteps(s, Math.max(1, SupplyCheck.potionsToMake(s, settings)));
-		return card(Step.GET, "Get a potion", number, Tone.DANGER, PanelIcon.POTION, targets);
+		return getPotion(s, Math.max(1, SupplyCheck.potionsToMake(s, settings)), number, Tone.DANGER);
+	}
+
+	/** One potion for a heal: the same way to it as when cold, but with nothing urgent about it. */
+	private static Advice potionForHeal(RoundSnapshot s)
+	{
+		int slots = slotsForPotion(s);
+		if (slots > 0)
+		{
+			return makeSpace(drop(s, slots)).toBuilder()
+					.icon(PanelIcon.POTION)
+					.targets(Collections.unmodifiableSet(SupplyCheck.potionSteps(s, 1)))
+					.build();
+		}
+
+		return getPotion(s, 1, "", Tone.ACTION);
+	}
+
+	/** The slots still to free before what makes a potion fits in the bag; 0 or less when it does. */
+	private static int slotsForPotion(RoundSnapshot s)
+	{
+		if (canMix(s))
+			return 0;
+
+		return (s.getUnfinishedPotions() > 0 ? 0 : 1) + (s.getHerbs() > 0 ? 0 : 1) - s.getFreeSlots();
+	}
+
+	private static boolean canMix(RoundSnapshot s)
+	{
+		return s.getUnfinishedPotions() > 0 && s.getHerbs() > 0;
+	}
+
+	private static Advice getPotion(RoundSnapshot s, int potions, String number, Tone tone)
+	{
+		Set<Target> targets = canMix(s) ? EnumSet.of(Target.BAG_MIX) : SupplyCheck.potionSteps(s, potions);
+		return card(Step.GET, "Get a potion", number, tone, PanelIcon.POTION, targets);
 	}
 
 	private Advice lobby(RoundSnapshot s, AdvisorSettings settings, int level)
@@ -646,7 +710,7 @@ final class StepAdvisor
 		if (s.getFreeSlots() == 0)
 			cues.retainAll(EnumSet.of(Target.BAG_MIX));
 
-		boolean fixable = canRepair(s, settings) || canRelight(s, settings);
+		boolean fixable = canRepair(s, settings) || offersRelight(s, settings);
 		if (!processing && fixable && !advice.getTargets().contains(Target.MY_BRAZIER))
 			cues.add(Target.MY_BRAZIER);
 
@@ -698,7 +762,8 @@ final class StepAdvisor
 		return settings.isBrazierCues()
 				&& s.getMyBrazier() == BrazierState.UNLIT
 				&& !s.isMyPyromancerDown()
-				&& !s.isTinderbox();
+				&& !s.isTinderbox()
+				&& !s.isRelightOutOfReach();
 	}
 
 	/** Whether the player's brazier is out and the player can light it. */
@@ -708,6 +773,12 @@ final class StepAdvisor
 				&& s.getMyBrazier() == BrazierState.UNLIT
 				&& !s.isMyPyromancerDown()
 				&& s.isTinderbox();
+	}
+
+	/** Whether to send the player to relight: they can, and nobody else will have done it before they get there. */
+	static boolean offersRelight(RoundSnapshot s, AdvisorSettings settings)
+	{
+		return canRelight(s, settings) && !s.isRelightOutOfReach();
 	}
 
 	private static Advice fetch(RoundSnapshot s, Target crate, String title, PanelIcon icon)

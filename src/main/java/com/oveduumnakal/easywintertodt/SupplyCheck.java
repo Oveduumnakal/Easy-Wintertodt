@@ -27,7 +27,10 @@ package com.oveduumnakal.easywintertodt;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Works out which tools and potion steps are still missing. */
+/**
+ * Works out which tools and potion steps are still missing. A tinderbox is only for lighting braziers, so it is not
+ * asked for while relighting is not suggested.
+ */
 final class SupplyCheck
 {
 	/** Doses in one full rejuvenation potion. */
@@ -50,7 +53,7 @@ final class SupplyCheck
 		if (settings.isNeedHammer() && !s.isHammer())
 			missing.add(Target.CRATE_HAMMER);
 
-		if (!s.isTinderbox())
+		if (settings.isBrazierCues() && !s.isTinderbox())
 			missing.add(Target.CRATE_TINDERBOX);
 
 		missing.addAll(potionSteps(s, potionsToMake(s, settings)));

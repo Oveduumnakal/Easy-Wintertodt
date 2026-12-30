@@ -61,6 +61,7 @@ import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
@@ -95,6 +96,7 @@ import static org.mockito.Mockito.when;
 public class WholePluginTest
 {
 	private static final WorldPoint ARENA = new WorldPoint(1622, 3996, 0);
+	private static final WorldPoint MINE = new WorldPoint(1621, 3998, 0);
 	private static final int DISPLAY = InterfaceID.WintStatus.WARMTH;
 
 	private final Client client = mock(Client.class);
@@ -516,9 +518,14 @@ public class WholePluginTest
 
 	private void spawnBrazier(int id)
 	{
+		spawnBrazier(id, MINE);
+	}
+
+	private void spawnBrazier(int id, WorldPoint spot)
+	{
 		GameObject brazier = mock(GameObject.class);
 		when(brazier.getId()).thenReturn(id);
-		when(brazier.getWorldLocation()).thenReturn(new WorldPoint(1621, 3998, 0));
+		when(brazier.getWorldLocation()).thenReturn(spot);
 		when(brazier.sizeX()).thenReturn(3);
 		GameObjectSpawned event = new GameObjectSpawned();
 		event.setGameObject(brazier);
@@ -629,6 +636,168 @@ public class WholePluginTest
 
 		state(GameState.HOPPING);
 		assertEquals(0, window.left(System.currentTimeMillis()));
+	}
+
+	/** A round in which the player feeds their brazier, which the card calls "Feed". */
+	private void feedingRound()
+	{
+		lobby();
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		round(90, 525);
+		tools(23, 0);
+		ticks(2);
+		assertEquals("Feed", panel().getTitle());
+	}
+
+	/** Puts the player this many tiles from the edge of the brazier. */
+	private void standAway(int tiles)
+	{
+		at = new WorldPoint(MINE.getX() + tiles + 1, MINE.getY(), 0);
+	}
+
+	/** One tick at each distance, and the card's title on every one of them. */
+	private void ticksAt(String title, int... tiles)
+	{
+		for (int away : tiles)
+		{
+			standAway(away);
+			ticks(1);
+			assertEquals("at " + away + " tiles", title, panel().getTitle());
+		}
+	}
+
+	/** Somebody else lights a brazier that far off first; one that stays out is worth the walk. */
+	@Test
+	public void farFromABrazierThatGoesOutTheBagStepStays()
+	{
+		feedingRound();
+		spawnUnlitBrazier();
+		ticksAt("Feed", 12, 12, 12, 12, 12);
+		ticksAt("Relight brazier", 12, 12);
+	}
+
+	@Test
+	public void aRunThatStartsInReachKeepsTheRelightCueAllTheWay()
+	{
+		feedingRound();
+		for (int[] run : new int[][] {{8, 6, 4, 2, 1, 1}, {5, 3, 1, 1, 1, 1}, {2, 1, 1, 1, 1, 1}, {8, 8, 8, 6, 4, 2}})
+		{
+			spawnBrazier(WintertodtIds.BRAZIER_LIT);
+			ticksAt("Feed", run[0]);
+			spawnUnlitBrazier();
+			ticksAt("Relight brazier", run);
+		}
+	}
+
+	@Test
+	public void aRunThatStartsTooLateGetsNoRelightCue()
+	{
+		feedingRound();
+		spawnUnlitBrazier();
+		ticksAt("Feed", 10, 10, 8, 6, 4);
+		ticksAt("Relight brazier", 2);
+	}
+
+	@Test
+	public void theRelightCueEndsWhenSomebodyElseLightsIt()
+	{
+		feedingRound();
+		spawnUnlitBrazier();
+		ticksAt("Relight brazier", 8, 6);
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		ticksAt("Feed", 4);
+
+		spawnUnlitBrazier();
+		ticksAt("Feed", 12);
+	}
+
+	/** A brazier first seen out, as after joining late, counts from that tick. */
+	@Test
+	public void atARoundsStartAFarBrazierIsNotLitAtOnce()
+	{
+		lobby();
+		spawnUnlitBrazier();
+		standAway(12);
+		round(90, 0);
+		tools(0, 0);
+		ticksAt("Chop", 12, 12, 12, 12, 12);
+		ticksAt("Light brazier", 12, 12);
+	}
+
+	@Test
+	public void atARoundsStartTheTinderboxWaitsToo()
+	{
+		lobby();
+		spawnUnlitBrazier();
+		standAway(12);
+		round(90, 0);
+		carry(0, 0, ItemID.KNIFE, ItemID.DRAGON_AXE, ItemID.HAMMER, ItemID.WINT_POTION4);
+		ticksAt("Chop", 12, 12, 12, 12, 12);
+		ticksAt("Get a tinderbox", 12);
+	}
+
+	/** Once there, the lit brazier is the player's, so a relit old one does not call them back. */
+	@Test
+	public void theLitBrazierTheCardSentThePlayerToBecomesTheirs()
+	{
+		brazierCues = false;
+		WorldPoint other = new WorldPoint(1639, 3998, 0);
+		ArenaTracker arena = injector.getInstance(ArenaTracker.class);
+		lobby();
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		spawnBrazier(WintertodtIds.BRAZIER_LIT, other);
+		round(60, 525);
+		tools(23, 0);
+		animate(client.getLocalPlayer(), AnimationID.HUMAN_PICKUPTABLE);
+		ticks(3);
+		animate(client.getLocalPlayer(), -1);
+
+		at = new WorldPoint(1637, 3998, 0);
+		ticks(2);
+		assertEquals("passing by moves nothing", MINE, arena.myBrazierPoint());
+
+		at = ARENA;
+		spawnUnlitBrazier();
+		ticks(12);
+		assertEquals("Use lit brazier", panel().getTitle());
+
+		at = new WorldPoint(1636, 3998, 0);
+		ticks(1);
+		assertEquals("not beside it yet", MINE, arena.myBrazierPoint());
+
+		at = new WorldPoint(1637, 3998, 0);
+		ticks(1);
+		assertEquals(other, arena.myBrazierPoint());
+		assertEquals("Feed", panel().getTitle());
+
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		ticks(2);
+		assertEquals(other, arena.myBrazierPoint());
+		assertEquals("Feed", panel().getTitle());
+	}
+
+	/** Alone with a full bag and no potion: one stop sound as the wait turns into something to do. */
+	@Test
+	public void aStrandedPlayerIsSentForAPotionWithOneSound()
+	{
+		spawnUnlitBrazier();
+		NPC pyromancer = mock(NPC.class);
+		when(pyromancer.getId()).thenReturn(WintertodtIds.PYROMANCER_DOWN);
+		when(pyromancer.getWorldLocation()).thenReturn(new WorldPoint(1619, 3996, 0));
+		bus.post(new NpcSpawned(pyromancer));
+		lobby();
+		round(60, 525);
+		carry(24, 0, ItemID.KNIFE, ItemID.DRAGON_AXE, ItemID.TINDERBOX, ItemID.HAMMER);
+		ticks(2);
+		assertEquals("Wait for brazier", panel().getTitle());
+
+		int before = sounds;
+		ticks(30);
+		assertEquals("Make space", panel().getTitle());
+		assertEquals(before + 1, sounds);
+		assertTrue(injector.getInstance(HighlightState.class)
+				.targets()
+				.contains(Target.CRATE_POTION));
 	}
 
 	@Test
