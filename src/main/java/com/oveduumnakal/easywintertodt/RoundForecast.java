@@ -30,15 +30,20 @@ import java.util.function.IntUnaryOperator;
 
 /**
  * Estimates the seconds left in a round from how fast the Wintertodt's energy falls. Fed one sample per game tick.
- * Until enough falls have been seen it assumes four lit braziers.
+ * Until enough falls have been seen it works from the number of lit braziers.
  */
 final class RoundForecast
 {
 	/** Seconds per game tick. */
 	private static final double SECONDS_PER_TICK = 0.6;
 
-	/** Seconds per percent of energy assumed with no measurement. Unconfirmed in game. */
+	/**
+	 * Seconds per percent of energy with four braziers lit, assumed with no measurement. By the OSRS wiki each lit
+	 * brazier takes 1 percent every 8.4 seconds. Unconfirmed in game.
+	 */
 	private static final double DEFAULT_SECONDS_PER_PERCENT = 2.1;
+
+	private static final int ALL_BRAZIERS = 4;
 
 	/** Ticks of measuring needed before the measurement is trusted. */
 	private static final int MIN_TICKS = 30;
@@ -60,6 +65,12 @@ final class RoundForecast
 	private int lastEnergy = -1;
 	private boolean unreadable = true;
 
+	/** How many braziers burned at the last sample. */
+	private int lit;
+
+	/** A brazier has been seen burning, so that none lit means all out rather than none seen yet. */
+	private boolean seenLit;
+
 	/** Forgets everything, for a new round. */
 	void reset()
 	{
@@ -68,6 +79,8 @@ final class RoundForecast
 		lastTick = -1;
 		lastEnergy = -1;
 		unreadable = true;
+		lit = 0;
+		seenLit = false;
 	}
 
 	/**
@@ -80,6 +93,8 @@ final class RoundForecast
 			reset();
 
 		lastTick = tick;
+		lit = litBraziers;
+		seenLit |= litBraziers > 0;
 		unreadable = energy < 0;
 		if (unreadable)
 			return;
@@ -105,7 +120,7 @@ final class RoundForecast
 			return -1;
 
 		if (!isMeasured())
-			return (int) Math.round(lastEnergy * DEFAULT_SECONDS_PER_PERCENT);
+			return (int) Math.round(lastEnergy * assumedSecondsPerPercent());
 
 		int[] first = drops.peekFirst();
 		int[] last = drops.peekLast();
@@ -156,6 +171,16 @@ final class RoundForecast
 	{
 		double back = Timings.walk(s.getBrazierDistance());
 		return s.getLoadDistance() < 0 ? back : Math.max(back, Timings.run(s.getLoadDistance()));
+	}
+
+	/**
+	 * The pace of the braziers lit, counting at least one. Until one has been seen burning, as at a round's start or
+	 * a late join, four are assumed.
+	 */
+	private double assumedSecondsPerPercent()
+	{
+		int burning = seenLit ? Math.max(1, lit) : ALL_BRAZIERS;
+		return DEFAULT_SECONDS_PER_PERCENT * ALL_BRAZIERS / burning;
 	}
 
 	private boolean isStale()

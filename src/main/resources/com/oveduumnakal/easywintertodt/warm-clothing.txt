@@ -1,5 +1,6 @@
 # Warm items, one name per line; case does not matter.
 # Source: https://oldschool.runescape.wiki/w/Warmth, section "Warm clothing", read 2026-12-29.
+# The Oathplate and Radiant slayer helmets are from the wiki's Slayer helmet pages, which list them as variants.
 # Unconfirmed in game: that each name here is the in-game item name.
 # The Fremennik graceful pieces are not here: in game they share their name with plain graceful,
 # which is not warm. WintertodtIds lists them by item ID.
@@ -45,8 +46,12 @@ Green slayer helmet
 Green slayer helmet (i)
 Hydra slayer helmet
 Hydra slayer helmet (i)
+Oathplate slayer helmet
+Oathplate slayer helmet (i)
 Purple slayer helmet
 Purple slayer helmet (i)
+Radiant slayer helmet
+Radiant slayer helmet (i)
 Red slayer helmet
 Red slayer helmet (i)
 Turquoise slayer helmet
