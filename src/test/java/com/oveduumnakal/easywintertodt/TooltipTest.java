@@ -24,16 +24,21 @@
  */
 package com.oveduumnakal.easywintertodt;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 import org.junit.Test;
 
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.ConfigSection;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** That the settings' tooltips are easy to read. */
+/**
+ * That the settings' tooltips are easy to read. RuneLite shows them as HTML, where only a {@code br} tag starts a line
+ * and a line feed is no more than a space.
+ */
 public class TooltipTest
 {
 	private static final int WIDEST = 120;
@@ -49,15 +54,37 @@ public class TooltipTest
 				continue;
 
 			checked++;
-			for (String line : item.description()
-					.split("\n"))
-			{
-				assertFalse(item.name() + ": " + line, line.contains(". "));
-				assertTrue(item.name() + ": " + line, line.length() <= WIDEST);
-				assertTrue(item.name() + " has a stray space: " + line, line.equals(line.trim()) && !line.isEmpty());
-			}
+			check(item.name(), item.description());
 		}
 
 		assertTrue("settings found: " + checked, checked > 20);
+	}
+
+	@Test
+	public void theSectionsToo()
+	{
+		int checked = 0;
+		for (Field section : EasyWintertodtConfig.class.getFields())
+		{
+			ConfigSection about = section.getAnnotation(ConfigSection.class);
+			if (about == null)
+				continue;
+
+			checked++;
+			check(about.name(), about.description());
+		}
+
+		assertTrue("sections found: " + checked, checked >= 5);
+	}
+
+	private static void check(String name, String description)
+	{
+		assertFalse(name + " has a line feed, which does not show", description.contains("\n"));
+		for (String line : description.split("<br>"))
+		{
+			assertFalse(name + ": " + line, line.contains(". "));
+			assertTrue(name + ": " + line, line.length() <= WIDEST);
+			assertTrue(name + " has a stray space: " + line, line.equals(line.trim()) && !line.isEmpty());
+		}
 	}
 }

@@ -93,9 +93,9 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "goal",
 		name = "Goal",
-		description = "500, then burn: fletch just enough for 500 points, then burn plain roots.\n"
-				+ "Keep fletching: fletch every root for more points and rewards.\n"
-				+ "Never fletch: burn plain roots only.\n"
+		description = "500, then burn: fletch just enough for 500 points, then burn plain roots.<br>"
+				+ "Keep fletching: fletch every root for more points and rewards.<br>"
+				+ "Never fletch: burn plain roots only.<br>"
 				+ "You do not need a knife.",
 		position = 0,
 		section = guidanceSection
@@ -108,7 +108,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "highlightNextStep",
 		name = "Highlight next step",
-		description = "Outline what to click next, in the arena and in your bag.\n"
+		description = "Outline what to click next, in the arena and in your bag.<br>"
 				+ "An arrow points to it while it is out of view, "
 				+ "and the inventory tab is outlined while the bag is closed.",
 		position = 1,
@@ -122,7 +122,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "showPanel",
 		name = "Show panel",
-		description = "Show the card with the step, your points, warmth and the Wintertodt's energy.\n"
+		description = "Show the card with the step, your points, warmth and the Wintertodt's energy.<br>"
 				+ "Hold Alt to move it, or drag its edge to resize it.",
 		position = 2,
 		section = guidanceSection
@@ -135,8 +135,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "barsPosition",
 		name = "Bars position",
-		description = "Where the warmth and time bars are shown.\n"
-				+ "UI: on the panel.\n"
+		description = "Where the warmth and time bars are shown.<br>"
+				+ "UI: on the panel.<br>"
 				+ "Overhead: above your head, and the game's orange warmth bar is hidden there.",
 		position = 3,
 		section = guidanceSection
@@ -149,8 +149,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "glowSpeed",
 		name = "Glow speed",
-		description = "How fast the highlight glows.\n"
-				+ "Low warmth glows faster.\n"
+		description = "How fast the highlight glows.<br>"
+				+ "Low warmth glows faster.<br>"
 				+ "Solid does not glow.",
 		position = 4,
 		section = guidanceSection
@@ -164,7 +164,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "highlightColor",
 		name = "Highlight colour",
-		description = "Colour of the next-step outline.\n"
+		description = "Colour of the next-step outline.<br>"
 				+ "Heal stays blue, and low warmth has its own colour.",
 		position = 5,
 		section = guidanceSection
@@ -191,7 +191,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "outlineWidth",
 		name = "Outline width",
-		description = "How thick the next-step outline is, in the arena and in your bag.\n"
+		description = "How thick the next-step outline is, in the arena and in your bag.<br>"
 				+ "In the bag it stops at 6, so it does not cover the next item.",
 		position = 7,
 		section = guidanceSection
@@ -204,8 +204,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "floatingCount",
 		name = "Floating count",
-		description = "Show how many are left on a small card hovering over the roots or the brazier,\n"
-				+ "and count down over your brazier: the last 5 seconds before a round,\n"
+		description = "Show how many are left on a small card hovering over the roots or the brazier,<br>"
+				+ "and count down over your brazier: the last 5 seconds before a round,<br>"
 				+ "and the 2.4 seconds you have to relight it for the points.",
 		position = 8,
 		section = guidanceSection
@@ -256,7 +256,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "hideGameDisplay",
 		name = "Hide the game's display",
-		description = "Hide the game's brazier circle, warmth bar and energy bar while our panel is showing.\n"
+		description = "Hide the game's brazier circle, warmth bar and energy bar while our panel is showing.<br>"
 				+ "They come back by themselves if the panel cannot read them.",
 		position = 0,
 		section = gameDisplaySection
@@ -282,8 +282,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "dosesWanted",
 		name = "Doses wanted",
-		description = "Rejuvenation potion doses to carry into a round.\n"
-				+ "Fewer count as a missing supply.\n"
+		description = "Rejuvenation potion doses to carry into a round.<br>"
+				+ "Fewer count as a missing supply.<br>"
 				+ "0 never asks for a potion.",
 		position = 1,
 		section = suppliesSection
@@ -308,7 +308,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "brazierCues",
 		name = "Relight and repair",
-		description = "Suggest relighting or repairing your brazier, and fetching the tool for it.\n"
+		description = "Suggest relighting or repairing your brazier, and fetching the tool for it.<br>"
 				+ "Off waits for someone else to do it.",
 		position = 0,
 		section = cuesSection
@@ -333,7 +333,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "showPyromancerHealth",
 		name = "Pyromancer health",
-		description = "Show the health of the nearest pyromancer on a bar above her during a round.\n"
+		description = "Show the health of the nearest pyromancer on a bar above her during a round.<br>"
 				+ "The game's own bar over her is hidden between rounds.",
 		position = 2,
 		section = cuesSection
@@ -348,7 +348,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "lowWarmth",
 		name = "Low-warmth level",
-		description = "Warmth at which you are told to drink.\n"
+		description = "Warmth at which you are told to drink.<br>"
 				+ "0 works it out from your Firemaking level, warm clothing and the lit braziers.",
 		position = 3,
 		section = cuesSection
@@ -361,8 +361,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "soundLevel",
 		name = "Sounds",
-		description = "All plays every sound.\n"
-				+ "Important only drops the idle sound.\n"
+		description = "All plays every sound.<br>"
+				+ "Important only drops the idle sound.<br>"
 				+ "Off plays none, but the RuneLite notification below is still sent if you switched it on.",
 		position = 0,
 		section = soundsSection
@@ -391,7 +391,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "roundStartSeconds",
 		name = "Round-start warning",
-		description = "Play a sound this long before the next round starts.\n"
+		description = "Play a sound this long before the next round starts.<br>"
 				+ "0 turns it off.",
 		position = 2,
 		section = soundsSection
@@ -406,8 +406,8 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "idleTicks",
 		name = "Idle delay",
-		description = "Game ticks of doing nothing before the idle sound.\n"
-				+ "A tick is 0.6 seconds.\n"
+		description = "Game ticks of doing nothing before the idle sound.<br>"
+				+ "A tick is 0.6 seconds.<br>"
 				+ "Interrupted actions sound at once.",
 		position = 3,
 		section = soundsSection
@@ -420,7 +420,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "notification",
 		name = "RuneLite notification",
-		description = "Also send a RuneLite notification for each cue, for a screen flash or pop-up.\n"
+		description = "Also send a RuneLite notification for each cue, for a screen flash or pop-up.<br>"
 				+ "It follows the sound choice above, but is still sent when sounds are Off.",
 		position = 4,
 		section = soundsSection
