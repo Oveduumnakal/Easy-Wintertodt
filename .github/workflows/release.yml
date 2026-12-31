@@ -4,45 +4,116 @@ on:
   push:
     tags: ['R-*']
 
-permissions:
-  contents: write
-  issues: write
+permissions: {}
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag matches the plugin's version
+        run: |
+          if ! echo "$GITHUB_REF_NAME" | grep -Eq '^R-[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::Tag '$GITHUB_REF_NAME' is not R-<major>.<minor> or R-<major>.<minor>.<patch>."
+            exit 1
+          fi
+          WANTED="${GITHUB_REF_NAME#R-}"
+          case "$WANTED" in
+            *.*.*) ;;
+            *) WANTED="$WANTED.0" ;;
+          esac
+          VERSION=$(sed -n 's/^version=//p' runelite-plugin.properties | tr -d '[:space:]')
+          if [ "$VERSION" != "$WANTED" ]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' needs version=$WANTED, but runelite-plugin.properties says '$VERSION'."
+            exit 1
+          fi
+          echo "Version $VERSION matches $GITHUB_REF_NAME."
+
+      - name: Tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The commit tagged '$GITHUB_REF_NAME' is not on main. Merge it, then tag a commit on main."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 11
+
+      - uses: gradle/actions/wrapper-validation@v6
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build (compile, tests, style check, javadoc lint)
+        run: ./gradlew build
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Create GitHub release
         run: |
           TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "Release $TAG already exists."
+            exit 0
+          fi
           PREV=$(git tag -l 'R-*' --sort=-v:refname | awk -v tag="$TAG" 'found { print; exit } $0 == tag { found = 1 }')
           echo "Releasing $TAG (previous: ${PREV:-none})"
           gh release create "$TAG" \
+            --verify-tag \
             --title "Release ${TAG#R-}" \
             --generate-notes \
             ${PREV:+--notes-start-tag "$PREV"} \
             --latest
 
+  milestone:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
       - name: Close the matching milestone
         run: |
           VER="${GITHUB_REF_NAME#R-}"
-          TITLE="Release $VER"
-          MILESTONE=$(gh api "repos/${GITHUB_REPOSITORY}/milestones?state=open" \
-            --jq ".[] | select(.title == \"$TITLE\")")
+          case "$VER" in
+            *.*.0) OTHER="${VER%.0}" ;;
+            *.*.*) OTHER="$VER" ;;
+            *) OTHER="$VER.0" ;;
+          esac
+          MILESTONE=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/milestones?state=all&per_page=100" \
+            --jq ".[] | select(.title == \"Release $VER\" or .title == \"Release $OTHER\")" | jq -s 'sort_by(.state != "open") | .[0] // empty')
           if [ -z "$MILESTONE" ]; then
-            echo "::error::No open milestone titled '$TITLE' found — close it manually or check the tag name."
+            echo "::error::No milestone titled 'Release $VER' or 'Release $OTHER' found — close it manually or check the tag name."
             exit 1
+          fi
+          TITLE=$(echo "$MILESTONE" | jq -r .title)
+          if [ "$(echo "$MILESTONE" | jq -r .state)" = "closed" ]; then
+            echo "Milestone '$TITLE' is already closed."
+            exit 0
           fi
           OPEN=$(echo "$MILESTONE" | jq -r .open_issues)
           NUMBER=$(echo "$MILESTONE" | jq -r .number)
           if [ "$OPEN" != "0" ]; then
-            echo "::error::Milestone '$TITLE' still has $OPEN open issue(s) — not closing. Move or close them, then close the milestone manually."
+            echo "::error::Milestone '$TITLE' still has $OPEN open issue(s) — not closing. Move or close them, then re-run this job."
             exit 1
           fi
           gh api -X PATCH "repos/${GITHUB_REPOSITORY}/milestones/$NUMBER" -f state=closed
