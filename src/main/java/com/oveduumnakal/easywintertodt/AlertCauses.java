@@ -30,7 +30,13 @@ import java.util.Set;
 /** Works out which alert causes are new this tick, so that each is reported once and not for as long as it lasts. */
 final class AlertCauses
 {
+	/** How far warmth must fall below the last warning's, while still low, for another one. */
+	private static final int FALL_AGAIN = 15;
+
 	private boolean low;
+
+	/** The warmth at the last warning, lifted by whatever has warmed the player since. */
+	private int warnedAt;
 
 	private int lastWarmth = -1;
 
@@ -95,7 +101,10 @@ final class AlertCauses
 		lastPoints = -1;
 	}
 
-	/** Joining a round with the goal already scored makes no sound. */
+	/**
+	 * Only the points the game shows count, not those still on their way. Joining a round with the goal already scored
+	 * makes no sound.
+	 */
 	private boolean goalReached(RoundSnapshot s)
 	{
 		if (s.getPhase() == RoundPhase.UNKNOWN)
@@ -110,8 +119,9 @@ final class AlertCauses
 		if (s.getPoints() < 0)
 			return false;
 
-		boolean reached = lastPoints >= 0 && lastPoints < FletchPlan.GOAL && s.getPoints() >= FletchPlan.GOAL;
-		lastPoints = s.getPoints();
+		int points = s.getPoints() - s.getPointsOnTheWay();
+		boolean reached = lastPoints >= 0 && lastPoints < FletchPlan.GOAL && points >= FletchPlan.GOAL;
+		lastPoints = points;
 
 		return reached;
 	}
@@ -139,10 +149,8 @@ final class AlertCauses
 
 	private boolean lowWarmthBegan(RoundSnapshot s, Advice a)
 	{
-		if (s.getPhase() == RoundPhase.UNKNOWN)
-			return false;
-
-		if (s.getPhase() != RoundPhase.ACTIVE)
+		boolean unreadable = s.getPhase() == RoundPhase.UNKNOWN;
+		if (!unreadable && s.getPhase() != RoundPhase.ACTIVE)
 		{
 			low = false;
 			lastWarmth = -1;
@@ -156,15 +164,22 @@ final class AlertCauses
 
 		int before = lastWarmth;
 		lastWarmth = warmth;
-		if (low)
+		boolean told = !unreadable || a.getTone() == Tone.DANGER;
+		if (!low)
 		{
-			low = !WarmthLevel.recovered(before, warmth, level);
-			return false;
+			low = told && warmth < level;
+			warnedAt = warmth;
+			return low;
 		}
 
-		low = warmth < level;
+		low = !WarmthLevel.recovered(before, warmth, level);
+		warnedAt = Math.max(warnedAt, warmth);
+		if (!low || !told || warnedAt - warmth < FALL_AGAIN)
+			return false;
 
-		return low;
+		warnedAt = warmth;
+
+		return true;
 	}
 
 	/** Fletching counts from its second tick on, so one tick of points lagging behind the bag makes no sound. */

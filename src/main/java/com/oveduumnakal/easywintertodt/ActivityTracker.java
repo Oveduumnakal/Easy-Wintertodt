@@ -93,6 +93,12 @@ final class ActivityTracker
 		return model.activity();
 	}
 
+	/** How long an action that ran out on the last tick had shown no sign; 0 when none did. */
+	int lapsedTicks()
+	{
+		return model.lapsedTicks();
+	}
+
 	/** Whether an action was cut short on the last tick. */
 	boolean isInterrupted()
 	{

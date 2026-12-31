@@ -24,6 +24,11 @@
  */
 package com.oveduumnakal.easywintertodt;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -69,7 +74,7 @@ public class AlertCausesTest
 	{
 		assertFalse(low(45));
 		assertTrue(low(44));
-		assertFalse(low(20));
+		assertTrue("15 lower again", low(20));
 		assertFalse(low(38));
 		assertFalse(low(47));
 		assertFalse(low(44));
@@ -268,5 +273,102 @@ public class AlertCausesTest
 		assertFalse(goal(RoundPhase.ACTIVE, 540));
 		assertFalse(goal(RoundPhase.WAITING, 540));
 		assertFalse(goal(RoundPhase.ACTIVE, 600));
+	}
+
+	private boolean lowAt(RoundPhase phase, Tone tone, int warmth, int level)
+	{
+		RoundSnapshot s = FaceFixtures.active()
+			.toBuilder()
+			.phase(phase)
+			.warmth(warmth)
+			.build();
+		Advice a = FaceFixtures.advice(Step.DRINK)
+			.toBuilder()
+			.tone(tone)
+			.lowWarmthLevel(level)
+			.build();
+
+		return causes.due(s, a, false, 5)
+			.contains(AlertCause.LOW_WARMTH);
+	}
+
+	/** The warmths, of a run of ticks, at which the danger sound played. */
+	private List<Integer> warnings(int... warmths)
+	{
+		List<Integer> heard = new ArrayList<>();
+		for (int warmth : warmths)
+			if (lowAt(RoundPhase.ACTIVE, Tone.DANGER, warmth, 70))
+				heard.add(warmth);
+
+		return heard;
+	}
+
+	@Test
+	public void warmthFallingOnSoundsOncePerFallOfFifteen()
+	{
+		assertEquals(Arrays.asList(68, 52, 34, 19, 4),
+			warnings(75, 68, 61, 54, 52, 45, 38, 34, 20, 19, 18, 12, 4, 3, 1, 0));
+	}
+
+	@Test
+	public void aDoseThatIsNotEnoughIsFollowedByAnotherWarning()
+	{
+		assertEquals(Arrays.asList(35), warnings(80, 35, 30, 25, 21));
+		assertEquals(Collections.emptyList(), warnings(51, 65, 58, 51));
+		assertEquals(Arrays.asList(50), warnings(50));
+		assertEquals(Collections.emptyList(), warnings(44, 36));
+	}
+
+	@Test
+	public void recoveredWarmthIsSilentUntilItFallsBelowTheLevelAgain()
+	{
+		assertEquals(Arrays.asList(60), warnings(60));
+		assertEquals(Collections.emptyList(), warnings(90, 85, 76, 71));
+		assertEquals(Arrays.asList(69), warnings(69));
+	}
+
+	@Test
+	public void coldWithTheDisplayUnreadableSoundsOnceWithTheCard()
+	{
+		assertFalse(lowAt(RoundPhase.ACTIVE, Tone.ACTION, 60, 40));
+		assertFalse("the card does not say so yet", lowAt(RoundPhase.UNKNOWN, Tone.ACTION, 30, 40));
+		assertTrue(lowAt(RoundPhase.UNKNOWN, Tone.DANGER, 30, 40));
+		assertFalse(lowAt(RoundPhase.UNKNOWN, Tone.DANGER, 30, 40));
+		assertFalse("the display is back", lowAt(RoundPhase.ACTIVE, Tone.DANGER, 30, 40));
+		assertTrue("and on falling", lowAt(RoundPhase.UNKNOWN, Tone.DANGER, 15, 40));
+		assertFalse("outside", lowAt(RoundPhase.OUTSIDE, Tone.DANGER, 15, 40));
+		assertFalse("lobby", lowAt(RoundPhase.WAITING, Tone.DANGER, 15, 40));
+	}
+
+	/** Feeds, then a root dropped, then the real last feed; the points are the game's and arrive a tick late. */
+	@Test
+	public void aDroppedRootDoesNotPlayTheGoalAndTheRealOnePlaysIt()
+	{
+		PointsLag lag = new PointsLag();
+		int[][] ticks = {{480, 6}, {480, 5}, {490, 5}, {490, 4}, {490, 4}, {490, 3}, {500, 3}, {500, 3}};
+		List<Integer> heard = new ArrayList<>();
+		for (int i = 0; i < ticks.length; i++)
+		{
+			RoundSnapshot settled = lag.settle(Snapshots.holding(ticks[i][0], ticks[i][1], 0)
+				.toBuilder()
+				.tick(100 + i)
+				.activity(Activity.FEEDING)
+				.build());
+			if (causes.due(settled, FaceFixtures.advice(Step.FEED), false, 5)
+					.contains(AlertCause.GOAL_REACHED))
+				heard.add(i);
+		}
+
+		assertEquals(Arrays.asList(6), heard);
+	}
+
+	@Test
+	public void theGoalPassedOnAnUnreadableTickStillSounds()
+	{
+		assertFalse(goal(RoundPhase.ACTIVE, 490));
+		assertFalse(goal(RoundPhase.UNKNOWN, -1));
+		assertFalse(goal(RoundPhase.ACTIVE, -1));
+		assertTrue(goal(RoundPhase.ACTIVE, 510));
+		assertFalse(goal(RoundPhase.ACTIVE, 510));
 	}
 }

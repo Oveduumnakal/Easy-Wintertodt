@@ -70,6 +70,7 @@ final class PointsLag
 
 		return s.toBuilder()
 				.points(s.getPoints() + due)
+				.pointsOnTheWay(due)
 				.build();
 	}
 

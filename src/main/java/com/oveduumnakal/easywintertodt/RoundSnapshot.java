@@ -51,6 +51,9 @@ class RoundSnapshot
 	/** Points scored this round; -1 when unknown. */
 	int points;
 
+	/** How many of the points have not arrived on screen yet, from {@code PointsLag}. */
+	int pointsOnTheWay;
+
 	/** The Wintertodt's energy as a percentage; -1 when unknown. */
 	int energy;
 
@@ -138,6 +141,12 @@ class RoundSnapshot
 
 	/** What the player is doing this tick. */
 	Activity activity;
+
+	/**
+	 * On the tick an action ran out by itself, the ticks since the last sign of it; 0 on every other tick, from
+	 * {@code ActivityModel}.
+	 */
+	int lapsedTicks;
 
 	/** Seconds left in the round, from {@code RoundForecast}; -1 when unknown. */
 	int secondsLeft;
