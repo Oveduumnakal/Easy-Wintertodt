@@ -542,7 +542,10 @@ public class StepAdvisorTest
 				.build());
 		assertTrue(later.isXpOnly());
 
-		Advice full = advise(Snapshots.holding(25, 25, 0));
+		Advice full = advise(Snapshots.holding(25, 25, 0)
+				.toBuilder()
+				.energy(30)
+				.build());
 		assertEquals(Step.FEED, full.getStep());
 		assertTrue(full.isXpOnly());
 	}
@@ -818,6 +821,120 @@ public class StepAdvisorTest
 		assertEquals("", advise(s.toBuilder()
 				.points(500)
 				.build()).getHint());
+	}
+
+	/** While still chopping, the roots already held are counted as the fletches they are meant for. */
+	@Test
+	public void shortfallCountsThePlannedFletches()
+	{
+		RoundSnapshot chopping = Snapshots.holding(350, 4, 0)
+				.toBuilder()
+				.freeSlots(16)
+				.brazierDistance(3)
+				.secondsLeft(28)
+				.build();
+		Advice advice = advise(chopping);
+		assertEquals(Step.CHOP, advice.getStep());
+		assertEquals("350 / 500, 50 short", advice.getHint());
+
+		advisor.reset();
+		assertEquals("no knife, no fletches", "350 / 500, 110 short", advise(chopping.toBuilder()
+				.knife(false)
+				.build()).getHint());
+
+		advisor.reset();
+		assertEquals("no time to fletch any", "350 / 500, 110 short", advise(chopping.toBuilder()
+				.secondsLeft(12)
+				.build()).getHint());
+	}
+
+	/** "Out of reach" is taken back once the energy has risen and the goal fits with time to spare. */
+	@Test
+	public void outOfReachIsTakenBackWhenTheEnergyRises()
+	{
+		RoundSnapshot late = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(10)
+				.secondsLeft(15)
+				.build();
+		assertTrue(advise(late).isXpOnly());
+		assertTrue("a longer estimate with no more energy", advise(late.toBuilder()
+				.secondsLeft(200)
+				.build()).isXpOnly());
+		assertTrue("too small a rise", advise(late.toBuilder()
+				.energy(12)
+				.secondsLeft(200)
+				.build()).isXpOnly());
+		assertTrue("risen, but no time for it", advise(late.toBuilder()
+				.energy(40)
+				.secondsLeft(30)
+				.build()).isXpOnly());
+
+		Advice back = advise(late.toBuilder()
+				.energy(40)
+				.secondsLeft(200)
+				.build());
+		assertFalse(back.isXpOnly());
+		assertNotEquals("500 out of reach", back.getHint());
+		assertFalse("and stays back", advise(late.toBuilder()
+				.energy(38)
+				.secondsLeft(190)
+				.build()).isXpOnly());
+		assertTrue("until the time runs out again", advise(late.toBuilder()
+				.energy(8)
+				.secondsLeft(12)
+				.build()).isXpOnly());
+	}
+
+	/** The rise is counted from the lowest the energy has been since the goal was given up. */
+	@Test
+	public void outOfReachCountsTheRiseFromTheLowestEnergy()
+	{
+		RoundSnapshot late = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(30)
+				.secondsLeft(15)
+				.build();
+		assertTrue(advise(late).isXpOnly());
+		advise(late.toBuilder()
+				.energy(8)
+				.secondsLeft(10)
+				.build());
+		assertFalse(advise(late.toBuilder()
+				.energy(25)
+				.secondsLeft(200)
+				.build()).isXpOnly());
+	}
+
+	/** Right where it was given up, a little more time is not clearly enough. */
+	@Test
+	public void outOfReachNeedsAMarginToBeTakenBack()
+	{
+		RoundSnapshot s = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(10)
+				.build();
+		int given = 120;
+		while (!fresh(s, given))
+			given--;
+
+		assertTrue(advise(s.toBuilder()
+				.secondsLeft(given)
+				.build()).isXpOnly());
+		for (int more = 1; more <= 5; more++)
+			assertTrue("seconds " + (given + more), advise(s.toBuilder()
+					.energy(40)
+					.secondsLeft(given + more)
+					.build()).isXpOnly());
+	}
+
+	/** Whether a player who sees these seconds first is told the goal is out of reach. */
+	private boolean fresh(RoundSnapshot s, int seconds)
+	{
+		return new StepAdvisor().advise(s.toBuilder()
+				.secondsLeft(seconds)
+				.build(), settings)
+				.isXpOnly();
 	}
 
 	/** Leaves a lot of state behind: processing, finishing, XP only, low warmth and a score. */

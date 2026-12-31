@@ -33,7 +33,8 @@ import net.runelite.api.coords.WorldPoint;
  * Keeps since when the player's brazier has been out. Lighting takes 4 ticks and somebody nearly always starts at
  * once, and everyone who starts before the brazier burns again is paid. So the time to relight is counted down, on the
  * real clock for it to count smoothly, and a player too far away to run there and click in time is not sent. A brazier
- * that stays out longer has nobody lighting it. One first seen out, as after joining late or coming back to it, counts from that tick.
+ * that stays out longer has nobody lighting it. One first seen out, as after joining late or coming back to it,
+ * counts from that tick.
  */
 @Singleton
 final class RelightWindow

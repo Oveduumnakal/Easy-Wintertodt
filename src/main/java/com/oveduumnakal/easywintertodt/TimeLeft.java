@@ -27,12 +27,15 @@ package com.oveduumnakal.easywintertodt;
 /**
  * Shows the estimated time left in a round as a clock that runs down evenly. The estimate itself jumps by many seconds
  * whenever the Wintertodt's energy falls, so the clock never copies it: it runs a little faster or slower until both
- * agree, and never goes back up unless the estimate is far off.
+ * agree, and never goes back up unless the estimate is far off or the clock ran out too soon.
  */
 final class TimeLeft
 {
 	/** How far the clock may be off, in milliseconds, before it jumps to the estimate. */
 	private static final double JUMP_MILLIS = 45_000;
+
+	/** The estimate at which a clock that ran out starts again; below it, 0:00 is as good as right. */
+	private static final double RESTART_MILLIS = 10_000;
 
 	/** The time in which the clock aims to make up a difference, in milliseconds. */
 	private static final double SETTLE_MILLIS = 15_000;
@@ -66,7 +69,8 @@ final class TimeLeft
 		double wanted = seconds * 1000.0;
 		double shown = left(now);
 		double ahead = shown - wanted;
-		boolean jumping = shown < 0 || Math.abs(ahead) > JUMP_MILLIS;
+		boolean ranOut = shown == 0 && wanted >= RESTART_MILLIS;
+		boolean jumping = shown < 0 || ranOut || Math.abs(ahead) > JUMP_MILLIS;
 		from = jumping ? wanted : shown;
 		speed = jumping ? 1 : Math.max(SLOWEST, Math.min(FASTEST, 1 + ahead / SETTLE_MILLIS));
 		since = now;

@@ -65,6 +65,9 @@ final class StepAdvisor
 	/** Extra fletches the estimate must gain before the number of them goes up again, so that jitter cannot. */
 	private static final int FLETCH_RELEASE = 3;
 
+	/** How much energy must come back before the goal can be in reach again. */
+	private static final int ENERGY_RISE = 5;
+
 	private static final int HEAL_POINTS = 75;
 	static final int FIX_POINTS = 25;
 
@@ -88,6 +91,8 @@ final class StepAdvisor
 
 	/** The player was sent for a potion to heal the pyromancer with, having no other brazier to use. */
 	private boolean healTrip;
+	/** The lowest the energy has been since "XP only" was settled; -1 when not known. */
+	private int xpOnlyEnergy = -1;
 	private int knownPoints = -1;
 	private int lastWarmth = -1;
 	private int stuckSince = -1;
@@ -105,6 +110,7 @@ final class StepAdvisor
 		fitting = -1;
 		xpOnly = false;
 		xpOnlyWithoutFletching = false;
+		xpOnlyEnergy = -1;
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
@@ -303,8 +309,8 @@ final class StepAdvisor
 	}
 
 	/**
-	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait the
-	 * player is sent for a potion to heal her with, while there is time for the trip. A full bag makes way for it.
+	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait
+	 * the player is sent for a potion to heal her with, while there is time for the trip. A full bag makes way for it.
 	 */
 	private void updateHealTrip(RoundSnapshot s, AdvisorSettings settings)
 	{
@@ -332,16 +338,49 @@ final class StepAdvisor
 		}
 
 		int points = s.getPoints();
-		if (xpOnly || points < 0 || points >= FletchPlan.GOAL || s.getSecondsLeft() < 0)
+		if (points < 0 || points >= FletchPlan.GOAL || s.getSecondsLeft() < 0)
 			return;
 
-		double time = s.getSecondsLeft() * (s.isForecastMeasured() ? MEASURED_SLACK : UNMEASURED_SLACK);
-		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
-		if (points + bestCase(s, time, fletching) + extras < FletchPlan.GOAL)
+		if (xpOnly)
+		{
+			takeBackXpOnly(s, fletching);
+			return;
+		}
+
+		double slack = s.isForecastMeasured() ? MEASURED_SLACK : UNMEASURED_SLACK;
+		if (!reaches(s, s.getSecondsLeft() * slack, fletching))
 		{
 			xpOnly = true;
 			xpOnlyWithoutFletching = !fletching;
+			xpOnlyEnergy = s.getEnergy();
 		}
+	}
+
+	/**
+	 * Energy that comes back makes the round longer. The goal is then in reach again if it fits in the time as it is,
+	 * without the slack that gave it up, so that the two cannot take turns.
+	 */
+	private void takeBackXpOnly(RoundSnapshot s, boolean fletching)
+	{
+		int energy = s.getEnergy();
+		if (energy < 0)
+			return;
+
+		if (xpOnlyEnergy < 0 || energy < xpOnlyEnergy)
+			xpOnlyEnergy = energy;
+
+		if (energy >= xpOnlyEnergy + ENERGY_RISE && reaches(s, s.getSecondsLeft(), fletching))
+		{
+			xpOnly = false;
+			xpOnlyWithoutFletching = false;
+		}
+	}
+
+	/** Whether the goal can still be reached in a time, with a repair and, with a dose, a heal on the way. */
+	private static boolean reaches(RoundSnapshot s, double time, boolean fletching)
+	{
+		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
+		return s.getPoints() + bestCase(s, time, fletching) + extras >= FletchPlan.GOAL;
 	}
 
 	/** The most points the bag and new roots can give in a time, with no walking and every hit avoided. */
@@ -757,7 +796,7 @@ final class StepAdvisor
 		if (!near)
 			return "";
 
-		int planned = processing ? fletchesNow(s) : 0;
+		int planned = processing ? fletchesNow(s) : fittingFletches(s);
 		int missing = FletchPlan.GOAL - s.getPoints() - FletchPlan.bagPoints(s.getRoots(), s.getKindling())
 				- planned * (FletchPlan.KINDLING - FletchPlan.ROOT);
 
