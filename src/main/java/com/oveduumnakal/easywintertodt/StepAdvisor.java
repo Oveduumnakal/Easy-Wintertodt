@@ -83,6 +83,9 @@ final class StepAdvisor
 	private boolean waiting;
 	private boolean lowWarmth;
 
+	/** Feeding on was chosen over warming up, and stays chosen while there is a reason and warmth lasts. */
+	private boolean feedingCold;
+
 	/** The player was sent for a potion to heal the pyromancer with, having no other brazier to use. */
 	private boolean healTrip;
 	private int knownPoints = -1;
@@ -105,6 +108,7 @@ final class StepAdvisor
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
+		feedingCold = false;
 		healTrip = false;
 		knownPoints = -1;
 		lastWarmth = -1;
@@ -206,7 +210,8 @@ final class StepAdvisor
 
 	private Advice choose(RoundSnapshot s, AdvisorSettings settings)
 	{
-		if (lowWarmth && !isWorthFeeding(s))
+		feedingCold = lowWarmth && isWorthFeeding(s);
+		if (lowWarmth && !feedingCold)
 			return warmUp(s, settings);
 
 		if (settings.isHealCue() && (s.isInCorner() || healTrip) && s.isMyPyromancerDown() && s.getDoses() > 0)
@@ -235,15 +240,15 @@ final class StepAdvisor
 
 	/**
 	 * With no potion or food, whether to feed on in spite of low warmth: what is in the bag gets the reward, a trip
-	 * for a potion would lose it, and no standard hit can bring warmth to 0 before it is fed.
+	 * for a potion would lose it, and no standard hit can bring warmth to 0 before what the reward needs is fed. The
+	 * times only decide the start: they change with every step, and once chosen it is kept while warmth lasts.
 	 */
 	private boolean isWorthFeeding(RoundSnapshot s)
 	{
 		boolean canWarmUp = s.getDoses() > 0 || s.getFood() > 0
 				|| s.getUnfinishedPotions() > 0 && s.getHerbs() > 0;
 		int seconds = s.getSecondsLeft();
-		if (canWarmUp || !processing || xpOnly || seconds < 0 || s.getPoints() < 0
-				|| s.getPoints() >= FletchPlan.GOAL)
+		if (canWarmUp || !processing || xpOnly || s.getPoints() < 0 || s.getPoints() >= FletchPlan.GOAL)
 			return false;
 
 		int fletches = fittingFletches(s);
@@ -251,13 +256,25 @@ final class StepAdvisor
 		if (s.getPoints() + bag < FletchPlan.GOAL)
 			return false;
 
-		double needed = Timings.walk(s.getBrazierDistance()) + Timings.feed(fuel(s))
+		double needed = Timings.walk(s.getBrazierDistance()) + Timings.feed(itemsToGoal(s, fletches))
 				+ Timings.fletch(fletches, s.isFletchingKnife());
+		if (!WarmthLevel.survives(s.getWarmth(), needed, s.getFiremakingLevel(), s.getWarmItems(), s.getLitBraziers()))
+			return false;
 
-		return seconds >= needed
-				&& seconds < needed + Timings.POTION_TRIP
-				&& WarmthLevel.survives(s.getWarmth(), needed, s.getFiremakingLevel(), s.getWarmItems(),
-						s.getLitBraziers());
+		return feedingCold || seconds >= needed && seconds < needed + Timings.POTION_TRIP;
+	}
+
+	/**
+	 * The items to feed before the goal is reached, for a bag that reaches it. Kindling goes into the brazier before
+	 * roots, as in every logged round.
+	 */
+	private static int itemsToGoal(RoundSnapshot s, int fletches)
+	{
+		int missing = FletchPlan.GOAL - s.getPoints();
+		int kindling = s.getKindling() + fletches;
+		int items = Math.min(kindling, (missing + FletchPlan.KINDLING - 1) / FletchPlan.KINDLING);
+		int rest = Math.max(0, missing - kindling * FletchPlan.KINDLING);
+		return items + (rest + FletchPlan.ROOT - 1) / FletchPlan.ROOT;
 	}
 
 	private void updateLowWarmth(RoundSnapshot s, int level)

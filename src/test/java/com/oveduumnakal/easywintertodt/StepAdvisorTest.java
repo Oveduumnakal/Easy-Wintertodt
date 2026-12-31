@@ -1149,6 +1149,109 @@ public class StepAdvisorTest
 				.build()).getStep());
 	}
 
+	/** Only what 500 needs has to fit and be lived through, however much more is in the bag. */
+	@Test
+	public void spareFuelDoesNotSendAColdPlayerAway()
+	{
+		RoundSnapshot kindling = cold(450, 0, 10, 15);
+		assertEquals(Step.FINISH, advise(kindling).getStep());
+
+		advisor.reset();
+		assertEquals("a potion trip still fits", Step.GO_SAFE, advise(kindling.toBuilder()
+				.secondsLeft(30)
+				.build()).getStep());
+
+		advisor.reset();
+		assertEquals("seven roots are enough", Step.FINISH, advise(warm(cold(430, 20, 0, 20), 40)).getStep());
+
+		advisor.reset();
+		assertEquals("one kindling and three roots", Step.FINISH, advise(cold(445, 12, 1, 12)).getStep());
+
+		advisor.reset();
+		assertEquals("too late even for those", Step.GO_SAFE, advise(warm(cold(430, 20, 0, 8), 40)).getStep());
+
+		advisor.reset();
+		assertEquals("too cold even for those", Step.GO_SAFE, advise(warm(cold(430, 20, 0, 20), 5)).getStep());
+	}
+
+	/** The time left and the way to the brazier change with every step, and must not turn the player round. */
+	@Test
+	public void feedingInSpiteOfTheColdIsKept()
+	{
+		RoundSnapshot far = cold(450, 0, 2, 20).toBuilder()
+				.brazierDistance(6)
+				.build();
+		assertEquals(Step.FEED, advise(far).getStep());
+		assertEquals(Step.FEED, advise(far.toBuilder()
+				.brazierDistance(2)
+				.build()).getStep());
+		assertEquals("a longer estimate", Step.FEED, advise(far.toBuilder()
+				.secondsLeft(100)
+				.build()).getStep());
+		assertEquals("no estimate", Step.FEED, advise(far.toBuilder()
+				.secondsLeft(-1)
+				.build()).getStep());
+	}
+
+	/** It ends when the cold can kill first, or when there is no longer a reason for it. */
+	@Test
+	public void feedingInSpiteOfTheColdEnds()
+	{
+		RoundSnapshot far = cold(450, 0, 2, 20).toBuilder()
+				.brazierDistance(6)
+				.build();
+		RoundSnapshot near = far.toBuilder()
+				.brazierDistance(2)
+				.build();
+		assertHoldEnds(far, near, warm(near, 5), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.brazierDistance(30)
+				.warmth(12)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.points(500)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.kindling(1)
+				.freeSlots(24)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.kindling(0)
+				.freeSlots(25)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.doses(1)
+				.build(), Step.DRINK);
+		assertHoldEnds(far, near, near.toBuilder()
+				.food(1)
+				.build(), Step.DRINK);
+
+		advisor.reset();
+		assertEquals(Step.FEED, advise(far).getStep());
+		advise(near.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.build());
+		assertEquals("a new round starts afresh", Step.GO_SAFE, advise(near).getStep());
+	}
+
+	/** Feeding is held from the first tick to the second, and the third ends it for good. */
+	private void assertHoldEnds(RoundSnapshot start, RoundSnapshot held, RoundSnapshot end, Step after)
+	{
+		advisor.reset();
+		assertEquals(Step.FEED, advise(start).getStep());
+		assertEquals(Step.FEED, advise(held).getStep());
+		assertEquals(after, advise(end).getStep());
+	}
+
+	/** Below the low-warmth level with nothing to drink or eat. */
+	private static RoundSnapshot cold(int points, int roots, int kindling, int seconds)
+	{
+		return warm(Snapshots.holding(points, roots, kindling), 29).toBuilder()
+				.doses(0)
+				.secondsLeft(seconds)
+				.build();
+	}
+
 	/** The count goes down with every slot freed, until there is room for both parts of a potion. */
 	@Test
 	public void dropsUntilThereIsRoom()
