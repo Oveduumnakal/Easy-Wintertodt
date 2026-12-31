@@ -1,6 +1,7 @@
 # Warm items, one name per line; case does not matter.
 # Source: https://oldschool.runescape.wiki/w/Warmth, section "Warm clothing", read 2026-12-29.
 # The Oathplate and Radiant slayer helmets are from the wiki's Slayer helmet pages, which list them as variants.
+# The empty Tome of Fire and the uncharged infernal tools are from the wiki's pages of those items.
 # Unconfirmed in game: that each name here is the in-game item name.
 # The Fremennik graceful pieces are not here: in game they share their name with plain graceful,
 # which is not warm. WintertodtIds lists them by item ID.
@@ -122,13 +123,17 @@ Mystic steam staff
 Mystic smoke staff
 Twinflame staff
 Infernal axe
+Infernal axe (uncharged)
 Infernal pickaxe
+Infernal pickaxe (uncharged)
 Infernal harpoon
+Infernal harpoon (uncharged)
 Volcanic abyssal whip
 Ale of the gods
 Bruma torch
 Dragon candle dagger
 Tome of Fire
+Tome of Fire (empty)
 Bruma torch (off-hand)
 Lit bug lantern
 Santa jacket
