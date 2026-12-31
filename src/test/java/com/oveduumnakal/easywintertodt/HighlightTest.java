@@ -188,6 +188,32 @@ public class HighlightTest
 		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
 	}
 
+	/** The root to drop is marked only while the advice is to make space, and follows the next step's setting. */
+	@Test
+	public void makeSpaceMarksOneRootToDrop()
+	{
+		HighlightState state = new HighlightState();
+		Advice full = Advice.builder()
+				.step(Step.MAKE_SPACE)
+				.tone(Tone.DANGER)
+				.build();
+
+		state.update(full, Activity.FEEDING, AMBER, Color.PINK, true, true);
+		assertEquals(EnumSet.of(Target.BAG_DROP), state.targets());
+		assertEquals(Target.BAG_DROP, state.bagTarget());
+		assertEquals(Color.PINK, state.color(Target.BAG_DROP));
+
+		state.update(full, Activity.IDLE, AMBER, Color.PINK, false, true);
+		assertTrue(state.targets().isEmpty());
+
+		BagRoles roles = new BagRoles(id -> false);
+		roles.start();
+		assertFalse(roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_KINDLING));
+		assertFalse(roles.take(Target.BAG_DROP, ItemID.KNIFE));
+		assertTrue(roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_ROOT));
+		assertFalse(roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_ROOT));
+	}
+
 	@Test
 	public void roundLogWritesOnlyChanges()
 	{

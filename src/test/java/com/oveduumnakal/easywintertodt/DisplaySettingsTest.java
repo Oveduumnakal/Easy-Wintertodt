@@ -331,6 +331,35 @@ public class DisplaySettingsTest
 		assertEquals("the open bag shows the item itself", 0, painted(game.draw(BagTabOverlay.class)));
 	}
 
+	/** "Make space" shows the root to drop, in the open bag and on the closed bag's tab, until there is space. */
+	@Test
+	public void makeSpaceShowsTheRootToDrop()
+	{
+		game.lobby(50);
+		game.carry(26, 0, ItemID.DRAGON_AXE, ItemID.TINDERBOX);
+		game.ticks(1);
+		assertEquals("Make space", title());
+		assertTrue(painted(game.draw(BagOverlay.class)) > 50);
+		assertEquals("the open bag shows the item itself", 0, painted(game.draw(BagTabOverlay.class)));
+		game.bagOpen = false;
+		assertTrue(painted(game.draw(BagTabOverlay.class)) > 50);
+
+		doReturn(false).when(config)
+				.highlightNextStep();
+		game.ticks(1);
+		assertEquals(0, painted(game.draw(BagOverlay.class)));
+		assertEquals(0, painted(game.draw(BagTabOverlay.class)));
+
+		doReturn(true).when(config)
+				.highlightNextStep();
+		game.carry(25, 0, ItemID.DRAGON_AXE, ItemID.TINDERBOX);
+		game.ticks(1);
+		assertEquals("Get ready", title());
+		assertEquals(0, painted(game.draw(BagTabOverlay.class)));
+		game.bagOpen = true;
+		assertEquals(0, painted(game.draw(BagOverlay.class)));
+	}
+
 	@Test
 	public void highlightSupplies()
 	{

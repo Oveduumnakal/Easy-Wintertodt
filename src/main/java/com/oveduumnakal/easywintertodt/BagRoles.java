@@ -46,7 +46,7 @@ final class BagRoles
 		/** The knife to fletch with. */
 		KNIFE,
 
-		/** The root to fletch. */
+		/** The root to fletch or to drop. */
 		ROOT,
 
 		/** The unfinished potion to combine. */
@@ -104,7 +104,7 @@ final class BagRoles
 		if (target == Target.BAG_FLETCH && WintertodtIds.isKnife(itemId))
 			return Part.KNIFE;
 
-		if (target == Target.BAG_FLETCH && itemId == WintertodtIds.ROOT)
+		if ((target == Target.BAG_FLETCH || target == Target.BAG_DROP) && itemId == WintertodtIds.ROOT)
 			return Part.ROOT;
 
 		if (target == Target.BAG_MIX && itemId == WintertodtIds.UNFINISHED_POTION)
