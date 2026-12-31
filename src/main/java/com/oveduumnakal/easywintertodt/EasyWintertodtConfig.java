@@ -297,8 +297,9 @@ public interface EasyWintertodtConfig extends Config
 		name = "Doses wanted",
 		description = "Rejuvenation potion doses to carry into a round.<br>"
 				+ "Fewer count as a missing supply.<br>"
-				+ "0 leaves potions out of your supplies.<br>"
-				+ "Low warmth, or healing a downed pyromancer, can still send you for one.",
+				+ "0 asks for no potion and gives no no-potion warning.<br>"
+				+ "Low warmth, or healing a downed pyromancer, can still send you for one.<br>"
+				+ "So can being cold between rounds with nothing to drink or eat.",
 		position = 1,
 		section = suppliesSection
 	)
@@ -323,7 +324,7 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "brazierCues",
 		name = "Relight and repair",
 		description = "Suggest relighting or repairing your brazier, and fetching the tool for it.<br>"
-				+ "Off waits for someone else to do it.",
+				+ "Off waits for someone else to do it, and asks for no hammer or tinderbox.",
 		position = 0,
 		section = cuesSection
 	)
@@ -422,7 +423,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Idle delay",
 		description = "Game ticks of doing nothing before the idle sound.<br>"
 				+ "A tick is 0.6 seconds.<br>"
-				+ "Interrupted actions sound at once.",
+				+ "Interrupted fletching and feeding sound at once, as does running out of roots or bag space.",
 		position = 3,
 		section = soundsSection
 	)

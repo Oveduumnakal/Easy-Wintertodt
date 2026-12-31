@@ -37,7 +37,8 @@ shows you what to do: every click is yours.
 
   The brazier, roots or bag items for the next step glow. The glow fades while you are already doing the right thing.
   An arrow at the edge of the view points to a next click you cannot see, and the inventory tab is outlined when the
-  next click is in a closed bag. Set the colours and how thick the outline is in the settings.
+  next click is in a closed bag. When the panel says "Make space", the root to drop is outlined in your bag. Set the
+  colours and how thick the outline is in the settings.
 
 - **Where to stand**
 
@@ -50,8 +51,8 @@ shows you what to do: every click is yours.
 
   A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed. It moves aside
   when it would cover you or the tile to stand on.
-  The last 5 seconds before a round are counted down over your brazier. When it goes out, so are the 2.4 seconds in
-  which you can still start relighting it for the points, also while you are chopping, if you can get there in time.
+  The last 5 seconds before a round are counted down over your brazier. When it goes out within 6 tiles of you, so are
+  the 2.4 seconds in which you can still start relighting it for the points. From the roots that is hardly ever.
 
   ![The floating cards](docs/floating-cards.png)
 
@@ -83,17 +84,21 @@ shows you what to do: every click is yours.
 
   Starting a round with no potion and no food plays the danger sound. A red potion stays on the panel, and the potion
   crate and sprouting roots stay outlined in red, until you have one. Red is the default "Danger colour".
+  With "Doses wanted" at 0 there is no such warning, but a cold player with nothing to drink or eat is still shown how
+  to get a potion between rounds.
 
 - **Low warmth**
 
   The whole panel turns red and the potion glows when your warmth gets low, or your food if you have no potion left.
   The level is worked out from your Firemaking level, warm clothing and the lit braziers, or you can set your own.
+  The danger sound plays again if your warmth keeps falling.
 
   ![The panel at low warmth](docs/panel-low-warmth.png)
 
 - **How much a potion or food warms you**
 
-  Hover a rejuvenation potion or food in your bag, and the warmth bar on the panel shows how far one click fills it.
+  Hover a rejuvenation potion or food in your bag, and the warmth bar, on the panel or above your head, shows how far
+  one click fills it.
 
 - **The nearest pyromancer's health**
 
@@ -106,25 +111,30 @@ shows you what to do: every click is yours.
 
   Points you to a downed pyromancer in your corner, and to your brazier when it breaks. When your brazier goes out, it
   sends you there if you can arrive before someone else is likely to light it, or if nobody does. When no brazier is
-  lit and you lack the tinderbox or hammer, it points you to the crate.
+  lit and you lack the tinderbox or hammer, it points you to the crate. With "Relight and repair" off, neither tool is
+  asked for.
 
 ### Sounds
 
 - **Click again, step done, 500 reached and danger**
 
-  Four short sounds with their own volume. "Step done" plays when it is time to stop chopping or fletching.
-  "Important only" drops the idle sound. A RuneLite notification can be sent as well.
+  Four short sounds with their own volume, and a test sound when you change it. "Step done" plays when it is time to
+  stop chopping or fletching. "Click again" also plays 5 seconds before a round; "Round-start warning" sets the time,
+  and 0 turns it off. "Important only" drops the idle sound and keeps the round-start one. A RuneLite notification can
+  be sent as well.
 
 ### Display
 
 - **One panel instead of the game's display**
 
   Your warmth and the Wintertodt's energy are on the panel, so the game's own circle and bars are hidden while it
-  shows. Turn off "Hide the game's display" to keep both. Hold Alt and drag the panel's edge to resize it.
+  shows. Turn off "Hide the game's display" to keep both. Hold Alt and drag the panel's edge to resize it, or
+  right-click the panel and pick "Configure" to open the settings.
 
 - **Hide other players**
 
-  Optional. Stops drawing everyone else and their pets while you are in the Wintertodt area.
+  Optional. Stops drawing everyone else and their pets while you are in the Wintertodt area. "Keep friends and clan
+  visible" under Crowd, off by default, leaves those on screen.
 
 ## Avoiding double alerts
 
@@ -133,6 +143,8 @@ RuneLite's own plugins can sound for the same events. To hear only this plugin, 
 - **Wintertodt:** the damage, full inventory, empty inventory, brazier extinguish and round notifications, and
   "Show overlay", which shows the same things as our panel
 - **Idle Notifier:** idle animation notifications
+
+If RuneLite's Wintertodt overlay or alerts are on, the plugin says so once in the chat.
 
 ## Credits
 
