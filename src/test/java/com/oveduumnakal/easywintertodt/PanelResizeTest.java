@@ -31,6 +31,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /** The card keeps its shape while RuneLite resizes it side by side. */
 public class PanelResizeTest
@@ -151,5 +152,53 @@ public class PanelResizeTest
 		Dimension drawn = resize.update(new Dimension(475, 218));
 		assertEquals(new Dimension(285, 131), update(285, drawn.height));
 		assertEquals(new Dimension(380, 174), update(380, drawn.height));
+	}
+
+	/** Drags one side of the request a pixel at a time and says how far the width ever jumped. */
+	private int widestJump(int width, int fromHeight, int toHeight)
+	{
+		int last = update(width, fromHeight).width;
+		int jump = 0;
+		int by = toHeight < fromHeight ? -1 : 1;
+		for (int height = fromHeight; height != toHeight + by; height += by)
+		{
+			int now = update(width, height).width;
+			jump = Math.max(jump, Math.abs(now - last));
+			last = now;
+		}
+
+		return jump;
+	}
+
+	@Test
+	public void aCornerDragAcrossTheStartHeightDoesNotJump()
+	{
+		resize.update(null);
+		update(400, 140);
+		assertTrue(widestJump(400, 140, 90) <= 3);
+		assertTrue(widestJump(400, 90, 140) <= 3);
+	}
+
+	@Test
+	public void aCornerDragAcrossTheStartWidthDoesNotJump()
+	{
+		resize.update(null);
+		update(270, 180);
+		int last = update(270, 180).height;
+		for (int width = 270; width >= 220; width--)
+		{
+			int now = update(width, 180).height;
+			assertEquals(last, now, 2);
+			last = now;
+		}
+	}
+
+	@Test
+	public void aSideCanBeDraggedAfterACornerEndedWhereItBegan()
+	{
+		Dimension start = resize.update(null);
+		update(300, 140);
+		assertEquals(start, update(start.width, start.height));
+		assertEquals(new Dimension(380, 174), update(380, start.height));
 	}
 }

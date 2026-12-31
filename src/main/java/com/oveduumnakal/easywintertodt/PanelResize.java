@@ -30,7 +30,8 @@ import java.awt.Dimension;
  * Turns the free-form size RuneLite hands out while an edge is dragged into the card's scale, so the card keeps its
  * shape. While a side is dragged, RuneLite sets it to where the mouse is and leaves the other as it was when the drag
  * began; while a corner is dragged, both follow the mouse. RuneLite does not say when a drag begins, so a request that
- * still shares a side with what is drawn is taken as the start of one.
+ * still shares a side with what is drawn is taken as the start of one. Once a request shares no side with the start,
+ * the drag is a corner drag until the next one begins, also while it passes the start height or width.
  */
 final class PanelResize
 {
@@ -47,6 +48,9 @@ final class PanelResize
 
 	/** The size drawn when the current drag began. */
 	private Dimension start;
+
+	/** Whether the current drag has moved both sides. */
+	private boolean corner;
 
 	private double scale = DEFAULT_SCALE;
 
@@ -69,7 +73,7 @@ final class PanelResize
 			return null;
 
 		apply(scale);
-		start = drawn;
+		begin();
 
 		return drawn;
 	}
@@ -87,7 +91,7 @@ final class PanelResize
 			if (drawn == null || scale != DEFAULT_SCALE)
 				apply(DEFAULT_SCALE);
 
-			start = drawn;
+			begin();
 
 			return drawn;
 		}
@@ -100,7 +104,7 @@ final class PanelResize
 		if (drawn == null)
 		{
 			apply(Math.min(byWidth, (double) preferred.height / PanelPainter.SHORT_H));
-			start = drawn;
+			begin();
 		}
 		else
 		{
@@ -118,15 +122,22 @@ final class PanelResize
 
 	private void follow(Dimension preferred, double byWidth, double byHeight)
 	{
-		if (!sharesSide(preferred, start) && sharesSide(preferred, drawn))
-			start = drawn;
+		if (sharesSide(preferred, drawn) && (!sharesSide(preferred, start) || drawn.equals(start)))
+			begin();
 
-		if (preferred.height == start.height)
-			apply(byWidth);
-		else if (preferred.width == start.width)
-			apply(byHeight);
-		else
+		corner |= !sharesSide(preferred, start);
+		if (corner)
 			apply((byWidth + byHeight) / 2);
+		else if (preferred.height == start.height)
+			apply(byWidth);
+		else
+			apply(byHeight);
+	}
+
+	private void begin()
+	{
+		start = drawn;
+		corner = false;
 	}
 
 	private static boolean sharesSide(Dimension one, Dimension other)
