@@ -254,6 +254,19 @@ public interface EasyWintertodtConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "keepFriendsVisible",
+		name = "Keep friends and clan visible",
+		description = "Keep drawing friends, friends chat members, clan members and their pets "
+				+ "while other players are hidden.",
+		position = 1,
+		section = crowdSection
+	)
+	default boolean keepFriendsVisible()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "hideGameDisplay",
 		name = "Hide the game's display",
 		description = "Hide the game's brazier circle, warmth bar and energy bar while our panel is showing.<br>"

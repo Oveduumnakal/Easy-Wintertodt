@@ -240,6 +240,7 @@ public class EasyWintertodtPlugin extends Plugin
 		roundLog.log(raw, advice.getStep(), activityTracker.isInterrupted());
 		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.dangerColor(),
 				config.highlightNextStep(), config.highlightSupplies());
+		playerHider.setKeepingFriends(config.keepFriendsVisible());
 		playerHider.setHiding(config.hidePlayers());
 		playerHider.setHidingBars(config.showPyromancerHealth() && snapshot.getPhase() == RoundPhase.WAITING);
 		roundAlerts.onTick(snapshot, advice, activityTracker.isInterrupted());

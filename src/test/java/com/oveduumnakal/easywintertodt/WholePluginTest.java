@@ -123,6 +123,7 @@ public class WholePluginTest
 	private int sounds;
 	private boolean broken;
 	private boolean healCue = true;
+	private boolean keepFriends;
 	private boolean brazierCues = true;
 	private BarsPosition barsPosition = BarsPosition.UI;
 	private final Map<Integer, SpritePixels> pictures = new HashMap<>();
@@ -133,6 +134,12 @@ public class WholePluginTest
 		public boolean hidePlayers()
 		{
 			return true;
+		}
+
+		@Override
+		public boolean keepFriendsVisible()
+		{
+			return keepFriends;
 		}
 
 		@Override
@@ -498,6 +505,24 @@ public class WholePluginTest
 	}
 
 	/** Only the game's own messages count, not what players say. */
+	@Test
+	public void keepingFriendsVisibleWorksFromTheNextTick()
+	{
+		Player friend = mock(Player.class);
+		when(friend.isFriend()).thenReturn(true);
+		lobby();
+		PlayerHider hider = injector.getInstance(PlayerHider.class);
+		assertFalse(hider.addEntity(friend, false));
+
+		keepFriends = true;
+		ticks(1);
+		assertTrue(hider.addEntity(friend, false));
+
+		keepFriends = false;
+		ticks(1);
+		assertFalse(hider.addEntity(friend, false));
+	}
+
 	@Test
 	public void publicChatInterruptsNothing()
 	{
