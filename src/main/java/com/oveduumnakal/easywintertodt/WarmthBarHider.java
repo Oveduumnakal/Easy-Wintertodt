@@ -36,7 +36,8 @@ import net.runelite.api.gameval.SpriteID;
 /**
  * Hides the orange warmth bar that the game shows over a player who gets cold, by swapping its two pictures for empty
  * ones. Hits and words over the player stay. Only used in the Wintertodt area, as other bars in the game share the
- * pictures. Client thread only.
+ * pictures. Another plugin may take the pictures back while they are hidden, so they are checked on every call.
+ * Client thread only.
  */
 @Singleton
 final class WarmthBarHider
@@ -48,7 +49,7 @@ final class WarmthBarHider
 
 	private final Client client;
 
-	/** The pictures another plugin had put in their place, to give back. */
+	/** The pictures another plugin had last put in their place, to give back. */
 	private final Map<Integer, SpritePixels> before = new HashMap<>();
 
 	private SpritePixels empty;
@@ -60,21 +61,21 @@ final class WarmthBarHider
 	}
 
 	/**
-	 * Turns hiding on or off; nothing happens while that stays the same.
+	 * Turns hiding on or off. While it stays on, a picture that another plugin has taken back is hidden again; while
+	 * it stays off, nothing happens.
 	 *
 	 * @param hide true to hide the bar
 	 */
 	void setHiding(boolean hide)
 	{
-		if (hide == (empty != null))
+		if (!hide && empty == null)
 			return;
 
 		Map<Integer, SpritePixels> pictures = client.getSpriteOverrides();
 		if (hide)
 		{
-			empty = client.createSpritePixels(new int[WIDTH * HEIGHT], WIDTH, HEIGHT);
-			for (int id : PICTURES)
-				before.put(id, pictures.put(id, empty));
+			if (!cover(pictures))
+				return;
 		}
 		else
 		{
@@ -86,6 +87,27 @@ final class WarmthBarHider
 		}
 
 		client.resetHealthBarCaches();
+	}
+
+	/** Puts an empty picture wherever there is none, and says whether anything changed. */
+	private boolean cover(Map<Integer, SpritePixels> pictures)
+	{
+		if (empty == null)
+			empty = client.createSpritePixels(new int[WIDTH * HEIGHT], WIDTH, HEIGHT);
+
+		boolean changed = false;
+		for (int id : PICTURES)
+		{
+			SpritePixels there = pictures.get(id);
+			if (there == empty)
+				continue;
+
+			before.put(id, there);
+			pictures.put(id, empty);
+			changed = true;
+		}
+
+		return changed;
 	}
 
 	/** Leaves a picture alone that another plugin has changed since. */

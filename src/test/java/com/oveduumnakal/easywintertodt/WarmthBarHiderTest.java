@@ -24,21 +24,29 @@
  */
 package com.oveduumnakal.easywintertodt;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.junit.Before;
 import org.junit.Test;
 
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.SpritePixels;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.SpriteID;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -90,5 +98,88 @@ public class WarmthBarHiderTest
 		hider.setHiding(false);
 		assertSame(early, pictures.get(FRONT));
 		assertSame(late, pictures.get(BACK));
+	}
+
+	/** Interface Styles takes its pictures out or puts them in again after a change of one of its settings. */
+	@Test
+	public void aPictureTakenAwayWhileHidingIsHiddenAgain()
+	{
+		SpritePixels early = mock(SpritePixels.class);
+		pictures.put(FRONT, early);
+		hider.setHiding(true);
+		pictures.remove(FRONT);
+		pictures.remove(BACK);
+		hider.setHiding(true);
+		assertSame(empty, pictures.get(FRONT));
+		assertSame(empty, pictures.get(BACK));
+		verify(client, times(2)).resetHealthBarCaches();
+
+		hider.setHiding(true);
+		verify(client, times(2)).resetHealthBarCaches();
+
+		hider.setHiding(false);
+		assertTrue("the other plugin has nothing there any more", pictures.isEmpty());
+	}
+
+	@Test
+	public void aPictureChangedWhileHidingIsGivenBack()
+	{
+		SpritePixels early = mock(SpritePixels.class);
+		SpritePixels late = mock(SpritePixels.class);
+		pictures.put(FRONT, early);
+		hider.setHiding(true);
+		pictures.put(FRONT, late);
+		pictures.put(BACK, late);
+		hider.setHiding(true);
+		assertSame(empty, pictures.get(FRONT));
+		assertSame(empty, pictures.get(BACK));
+
+		hider.setHiding(false);
+		assertSame(late, pictures.get(FRONT));
+		assertSame(late, pictures.get(BACK));
+	}
+
+	@Test
+	public void everyWayOutGivesBackWhatCameWhileHiding() throws Exception
+	{
+		List<Consumer<DrawnArena>> ways = Arrays.asList(
+				game -> doReturn(BarsPosition.UI).when(game.config)
+						.barsPosition(),
+				game -> game.state(GameState.HOPPING),
+				game -> game.state(GameState.LOGIN_SCREEN),
+				game -> game.at = new WorldPoint(3200, 3200, 0),
+				game -> restart(game));
+		for (int way = 0; way < ways.size(); way++)
+		{
+			DrawnArena game = new DrawnArena();
+			doReturn(BarsPosition.OVERHEAD).when(game.config)
+					.barsPosition();
+			game.round(80, 200);
+			game.ticks(2);
+			SpritePixels late = mock(SpritePixels.class);
+			game.pictures.put(FRONT, late);
+			game.ticks(1);
+			assertNotSame("way " + way, late, game.pictures.get(FRONT));
+
+			ways.get(way)
+					.accept(game);
+			if (way == 0 || way == 3)
+				game.ticks(1);
+
+			assertSame("way " + way, late, game.pictures.get(FRONT));
+			assertNull("way " + way, game.pictures.get(BACK));
+		}
+	}
+
+	private static void restart(DrawnArena game)
+	{
+		try
+		{
+			game.restart();
+		}
+		catch (Exception e)
+		{
+			throw new IllegalStateException(e);
+		}
 	}
 }
