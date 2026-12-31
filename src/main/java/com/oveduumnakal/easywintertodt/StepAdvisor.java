@@ -679,6 +679,9 @@ final class StepAdvisor
 			return warmUp(s, settings);
 
 		Set<Target> missing = SupplyCheck.missing(s, settings);
+		if (cold && s.getDoses() == 0 && s.getFood() <= 0)
+			missing.addAll(SupplyCheck.potionSteps(s, 1));
+
 		if (missing.isEmpty())
 			return card(Step.READY, "Ready", "", Tone.NEUTRAL, PanelIcon.NONE, EnumSet.of(Target.MY_BRAZIER));
 

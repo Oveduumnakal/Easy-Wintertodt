@@ -643,6 +643,41 @@ public class StepAdvisorTest
 		assertFalse(advise(waiting).isProcessing());
 	}
 
+	/** With no doses wanted, a cold player with nothing to drink or eat is still not ready for a round. */
+	@Test
+	public void aColdPlayerWithNothingToDrinkIsNotReady()
+	{
+		settings = settings.toBuilder()
+				.dosesWanted(0)
+				.build();
+		RoundSnapshot cold = warm(Snapshots.active(), 20).toBuilder()
+				.phase(RoundPhase.WAITING)
+				.doses(0)
+				.build();
+		check(cold, Step.PREP, "Get ready", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(cold.toBuilder()
+				.unfinishedPotions(1)
+				.herbs(1)
+				.build(), Step.PREP, "Get ready", "", Target.BAG_MIX);
+		check(cold.toBuilder()
+				.freeSlots(0)
+				.build(), Step.MAKE_SPACE, "Make space", "");
+		assertEquals("Drop 1 for a potion", advise(cold.toBuilder()
+				.freeSlots(0)
+				.build()).getHint());
+
+		int level = advise(cold).getLowWarmthLevel();
+		check(warm(cold, level - 1), Step.PREP, "Get ready", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(warm(cold, level), Step.READY, "Ready", "", Target.MY_BRAZIER);
+		check(warm(cold, -1), Step.READY, "Ready", "", Target.MY_BRAZIER);
+		check(cold.toBuilder()
+				.doses(1)
+				.build(), Step.DRINK, "Drink potion", "20%", Target.BAG_POTION);
+		check(cold.toBuilder()
+				.food(1)
+				.build(), Step.DRINK, "Eat food", "20%", Target.BAG_FOOD);
+	}
+
 	/** Nothing from one round reaches the next, after the lobby, after leaving, or after a reset. */
 	@Test
 	public void noStateLeaks()
