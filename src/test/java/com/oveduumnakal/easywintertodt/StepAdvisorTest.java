@@ -915,8 +915,44 @@ public class StepAdvisorTest
 		assertStaysAt(Step.WAIT_BRAZIER, stranded().toBuilder()
 				.roots(20)
 				.freeSlots(5)
-				.secondsLeft(40)
+				.secondsLeft(15)
 				.build(), settings);
+	}
+
+	/** With room for a potion already, the trip starts after the same wait and nothing has to be dropped. */
+	@Test
+	public void aStrandedPlayerWithFreeSlotsIsSentToo()
+	{
+		for (int free : new int[] {2, 5, 20})
+		{
+			advisor.reset();
+			advise(feedingAFullBag());
+			RoundSnapshot stuck = stranded().toBuilder()
+					.roots(25 - free)
+					.freeSlots(free)
+					.build();
+			for (int i = 0; i < 9; i++)
+				assertEquals(Step.WAIT_BRAZIER, advise(stuck).getStep());
+
+			check(stuck, Step.GET, "Get a potion", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+			assertFalse(advise(stuck).getHint()
+					.startsWith("Drop"));
+		}
+	}
+
+	/** One free slot holds only one of the two parts. */
+	@Test
+	public void aStrandedPlayerWithOneFreeSlotDropsOne()
+	{
+		advise(feedingAFullBag());
+		RoundSnapshot stuck = stranded().toBuilder()
+				.roots(24)
+				.freeSlots(1)
+				.build();
+		for (int i = 0; i < 10; i++)
+			advise(stuck);
+
+		assertEquals("Drop 1 root", advise(stuck).getHint());
 	}
 
 	@Test
@@ -939,6 +975,12 @@ public class StepAdvisorTest
 		assertStaysAt(Step.FLETCH, stranded().toBuilder()
 				.points(200)
 				.build(), settings);
+	}
+
+	/** The start of emptying a bag, which the stranded player is part way through. */
+	private static RoundSnapshot feedingAFullBag()
+	{
+		return Snapshots.holding(525, 25, 0);
 	}
 
 	/** A full bag with nothing to fletch, the brazier out, its pyromancer down, no dose and no other brazier lit. */

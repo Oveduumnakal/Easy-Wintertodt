@@ -303,8 +303,8 @@ final class StepAdvisor
 	}
 
 	/**
-	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait a
-	 * full bag makes way for a potion to heal her with, while there is time for the trip.
+	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait the
+	 * player is sent for a potion to heal her with, while there is time for the trip. A full bag makes way for it.
 	 */
 	private void updateHealTrip(RoundSnapshot s, AdvisorSettings settings)
 	{
@@ -316,7 +316,7 @@ final class StepAdvisor
 				&& !s.isOtherBrazierLit();
 		if (!stranded)
 			healTrip = false;
-		else if (s.getDoses() == 0 && s.getFreeSlots() == 0 && fletchesNow(s) == 0 && stuckSince >= 0
+		else if (s.getDoses() == 0 && fletchesNow(s) == 0 && stuckSince >= 0
 				&& s.getTick() - stuckSince >= STUCK_TICKS
 				&& hasTime(s, Timings.POTION_TRIP + Timings.LIGHT + Timings.FEED))
 			healTrip = true;
