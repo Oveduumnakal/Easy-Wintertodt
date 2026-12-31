@@ -69,6 +69,7 @@ public class HoveredWarmthTest
 		when(widget.getItemId()).thenReturn(itemId);
 		MenuEntry entry = mock(MenuEntry.class);
 		when(entry.getWidget()).thenReturn(widget);
+		when(entry.getOption()).thenReturn(WintertodtIds.doses(itemId) > 0 ? "Drink" : "Eat");
 
 		return entry;
 	}
@@ -109,5 +110,31 @@ public class HoveredWarmthTest
 		assertEquals("not in the bag", 0, over(entry(InterfaceID.Bankmain.ITEMS, ItemID.SHARK)));
 		assertEquals("the last entry is the hovered one", 0,
 				over(entry(BAG, ItemID.SHARK), entry(BAG, ItemID.KNIFE)));
+	}
+
+	/** With "Use" or a spell picked, a left click uses it on the item and nothing is drunk or eaten. */
+	@Test
+	public void noPreviewWhileSomethingIsSelected()
+	{
+		when(client.isWidgetSelected()).thenReturn(true);
+		assertEquals(0, over(entry(BAG, ItemID.WINT_POTION4)));
+		assertEquals(0, over(entry(BAG, ItemID.SHARK)));
+
+		when(client.isWidgetSelected()).thenReturn(false);
+		assertEquals(30, over(entry(BAG, ItemID.WINT_POTION4)));
+	}
+
+	@Test
+	public void noPreviewWhenTheLeftClickDoesSomethingElse()
+	{
+		for (String option : new String[] {"Drop", "Use", "Examine"})
+			for (int itemId : new int[] {ItemID.WINT_POTION4, ItemID.SHARK})
+			{
+				MenuEntry entry = entry(BAG, itemId);
+				when(entry.getOption()).thenReturn(option);
+				assertEquals(option, 0, over(entry));
+			}
+
+		assertEquals(35, over(entry(BAG, ItemID.SHARK)));
 	}
 }

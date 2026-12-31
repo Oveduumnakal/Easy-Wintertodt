@@ -52,7 +52,7 @@ final class HoveredWarmth
 	/**
 	 * How much warmth one click on the hovered item restores.
 	 *
-	 * @return the warmth out of 100, 0 when no potion or warming food in the bag is hovered
+	 * @return the warmth out of 100, 0 unless a left click would drink or eat a potion or warming food in the bag
 	 */
 	int gain()
 	{
@@ -60,15 +60,26 @@ final class HoveredWarmth
 		return WintertodtIds.doses(itemId) > 0 ? DOSE : food.gain(itemId);
 	}
 
-	/** The game's last menu entry is the one a left click would use. */
+	/**
+	 * The game's last menu entry is the one a left click would use. With an item or spell selected, or when that entry
+	 * is another action such as Drop, the click neither drinks nor eats.
+	 */
 	private int hoveredItem()
 	{
+		if (client.isWidgetSelected())
+			return -1;
+
 		MenuEntry[] entries = client.getMenu()
 				.getMenuEntries();
 		if (entries.length == 0)
 			return -1;
 
-		Widget widget = entries[entries.length - 1].getWidget();
+		MenuEntry top = entries[entries.length - 1];
+		String option = top.getOption();
+		if (!"Drink".equals(option) && !"Eat".equals(option))
+			return -1;
+
+		Widget widget = top.getWidget();
 		return widget != null && widget.getId() == InterfaceID.Inventory.ITEMS ? widget.getItemId() : -1;
 	}
 }
