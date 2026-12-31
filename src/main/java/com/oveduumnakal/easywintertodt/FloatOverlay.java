@@ -30,6 +30,7 @@ import java.awt.Shape;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongSupplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
@@ -93,6 +94,9 @@ final class FloatOverlay extends Overlay
 	private final RelightWindow relight;
 	private final PanelPainter painter;
 	private FloatModel step;
+
+	/** The time the flashing edge is drawn for. */
+	LongSupplier clock = System::currentTimeMillis;
 	private Target target;
 	private boolean atPlayer;
 	private boolean waiting;
@@ -186,8 +190,11 @@ final class FloatOverlay extends Overlay
 		boolean overRoots = target == Target.ROOTS;
 		FloatModel out = relighting ? FloatModel.relight(relight.left(System.currentTimeMillis())) : null;
 		TileObject outBrazier = out == null ? null : arena.object(Target.MY_BRAZIER);
+		boolean stopped = step != null && step.isFlashing() && !config.showPanel();
 		if (outBrazier != null)
-			draw(graphics, out, outBrazier, brazierHeight(outBrazier.getId()), false);
+			draw(graphics, out.toBuilder()
+					.flashing(stopped)
+					.build(), outBrazier, brazierHeight(outBrazier.getId()), false);
 
 		if (step != null && (outBrazier == null || overRoots))
 		{
@@ -197,7 +204,9 @@ final class FloatOverlay extends Overlay
 
 			placedAt = object;
 			if (object != null)
-				draw(graphics, step, object, overRoots ? ROOTS_HEIGHT : brazierHeight(object.getId()), true);
+				draw(graphics, step.toBuilder()
+						.flashing(stopped)
+						.build(), object, overRoots ? ROOTS_HEIGHT : brazierHeight(object.getId()), true);
 		}
 
 		TileObject brazier = waiting ? arena.object(Target.MY_BRAZIER) : null;
@@ -233,7 +242,7 @@ final class FloatOverlay extends Overlay
 			aside = place.update(card, keptInSight(), left, left + client.getViewportWidth(), now);
 		}
 
-		painter.paintFloat(graphics, model, tip.getX(), tip.getY() - bob(now), scale, aside);
+		painter.paintFloat(graphics, model, tip.getX(), tip.getY() - bob(now), scale, aside, clock.getAsLong());
 	}
 
 	/** The player, the bars above them and, while they still have to go there, the tile to stand on. */

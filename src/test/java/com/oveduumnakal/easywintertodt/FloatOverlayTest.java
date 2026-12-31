@@ -27,7 +27,10 @@ package com.oveduumnakal.easywintertodt;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
 import java.util.Collections;
+import javax.imageio.ImageIO;
 
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -57,6 +60,7 @@ public class FloatOverlayTest
 	private final Client client = mock(Client.class);
 	private Color danger = Color.GREEN;
 	private BarsPosition barsPosition = BarsPosition.UI;
+	private boolean panel;
 	private Injector injector;
 
 	/** The panel is switched off. */
@@ -65,7 +69,7 @@ public class FloatOverlayTest
 		@Override
 		public boolean showPanel()
 		{
-			return false;
+			return panel;
 		}
 
 		@Override
@@ -196,5 +200,54 @@ public class FloatOverlayTest
 					solid++;
 
 		assertTrue("a card is drawn", solid > 1000);
+	}
+
+	/** Draws a frame with a stopped player's card at the brightest moment of the flash, or at its darkest. */
+	private BufferedImage stopped(boolean flashing, long millis)
+	{
+		FloatOverlay cards = injector.getInstance(FloatOverlay.class);
+		cards.clock = () -> millis;
+		cards.setStep(FloatModel.builder()
+			.title("Feed now")
+			.number("12 left")
+			.tone(Tone.NEUTRAL)
+			.flashing(flashing)
+			.build(), Target.MY_BRAZIER, false);
+
+		BufferedImage image = new BufferedImage(400, 300, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		cards.render(g);
+		g.dispose();
+
+		return image;
+	}
+
+	/** Pixels of the strong amber of the flashing edge. */
+	private static int amber(BufferedImage image)
+	{
+		int count = 0;
+		for (int y = 0; y < image.getHeight(); y++)
+			for (int x = 0; x < image.getWidth(); x++)
+			{
+				Color c = new Color(image.getRGB(x, y), true);
+				if (c.getRed() > 200 && c.getGreen() > 120 && c.getGreen() < 210 && c.getBlue() < 90)
+					count++;
+			}
+
+		return count;
+	}
+
+	@Test
+	public void theCardFlashesWhileStoppedWithThePanelOff() throws IOException
+	{
+		int still = amber(stopped(false, 300));
+		BufferedImage bright = stopped(true, 300);
+		ImageIO.write(bright, "png", new File(System.getProperty("user.home"), "flash.png"));
+		assertTrue(amber(bright) > still + 200);
+		assertEquals("the pulse's low point", still, amber(stopped(true, 0)));
+		assertEquals("working again", still, amber(stopped(false, 300)));
+
+		panel = true;
+		assertEquals("the panel flashes instead", still, amber(stopped(true, 300)));
 	}
 }

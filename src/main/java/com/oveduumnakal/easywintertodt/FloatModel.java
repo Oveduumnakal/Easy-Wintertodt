@@ -63,6 +63,9 @@ class FloatModel
 	/** The points goal is scored. */
 	boolean secured;
 
+	/** The player has stopped, so the card's edge flashes. */
+	boolean flashing;
+
 	/**
 	 * The card for a step with something to count, taken from the main card so the two always agree.
 	 *
@@ -84,6 +87,7 @@ class FloatModel
 				.solid(card.getSolid())
 				.faint(card.getFaint())
 				.secured(card.isSecured())
+				.flashing(card.isFlashing())
 				.build();
 	}
 

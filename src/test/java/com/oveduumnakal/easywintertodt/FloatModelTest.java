@@ -204,4 +204,14 @@ public class FloatModelTest
 		assertTrue(lit > FloatOverlay.brazierHeight(WintertodtIds.BRAZIER_BROKEN));
 		assertTrue(lit > FloatOverlay.brazierHeight(WintertodtIds.BRAZIER_UNLIT));
 	}
+
+	@Test
+	public void theStoppedFlashIsTakenFromTheMainCard()
+	{
+		PanelModel stopped = card("12 left").toBuilder()
+			.flashing(true)
+			.build();
+		assertTrue(FloatModel.of(stopped, FaceFixtures.advice(Step.FEED)).isFlashing());
+		assertFalse(FloatModel.of(card("12 left"), FaceFixtures.advice(Step.FEED)).isFlashing());
+	}
 }
