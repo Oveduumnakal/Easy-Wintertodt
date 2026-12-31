@@ -231,12 +231,14 @@ public class FloatOverlayTest
 	{
 		int count = 0;
 		for (int y = 0; y < image.getHeight(); y++)
+		{
 			for (int x = 0; x < image.getWidth(); x++)
 			{
 				Color c = new Color(image.getRGB(x, y), true);
 				if (c.getRed() > 200 && c.getGreen() > 120 && c.getGreen() < 210 && c.getBlue() < 90)
 					count++;
 			}
+		}
 
 		return count;
 	}

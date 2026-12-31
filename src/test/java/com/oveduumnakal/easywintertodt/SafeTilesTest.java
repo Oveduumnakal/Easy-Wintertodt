@@ -151,6 +151,7 @@ public class SafeTilesTest
 		{
 			List<Point> tiles = new ArrayList<>();
 			for (int x = object.x - 1; x <= object.x + object.width; x++)
+			{
 				for (int y = object.y - 1; y <= object.y + object.height; y++)
 				{
 					boolean beside = x >= object.x && x < object.x + object.width;
@@ -158,6 +159,7 @@ public class SafeTilesTest
 					if (beside != level && flags[x][y] == 0)
 						tiles.add(new Point(x, y));
 				}
+			}
 
 			return tiles;
 		}
@@ -176,6 +178,7 @@ public class SafeTilesTest
 		{
 			int kept = 0;
 			for (Step step : new Step[] {Step.CHOP, Step.FEED})
+			{
 				for (Point from : corner.working(step == Step.CHOP ? corner.roots : corner.brazier))
 				{
 					Point elsewhere = corner.choose(step, from, false);
@@ -191,6 +194,7 @@ public class SafeTilesTest
 						assertEquals("a less safe tile is left", elsewhere, chosen);
 					}
 				}
+			}
 
 			assertTrue("some tile is kept that was left before", kept > 0);
 		}

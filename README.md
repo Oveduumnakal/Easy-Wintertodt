@@ -128,8 +128,8 @@ shows you what to do: every click is yours.
 - **One panel instead of the game's display**
 
   Your warmth and the Wintertodt's energy are on the panel, so the game's own circle and bars are hidden while it
-  shows. Turn off "Hide the game's display" to keep both. Hold Alt and drag the panel's edge to resize it, or
-  right-click the panel and pick "Configure" to open the settings.
+  shows. Turn off "Hide the game's display" to keep both. Hold Alt and drag the panel's edge to resize it. Hold
+  Shift, right-click the panel and pick "Configure" to open the settings.
 
 - **Hide other players**
 
