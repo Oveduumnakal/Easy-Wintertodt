@@ -36,6 +36,7 @@ public class PanelModelsTest
 	private static final AdvisorSettings SETTINGS = AdvisorSettings.builder()
 		.dosesWanted(4)
 		.needHammer(true)
+		.brazierCues(true)
 		.build();
 
 	private static PanelModel of(RoundSnapshot s, Advice a)
@@ -137,6 +138,21 @@ public class PanelModelsTest
 		assertEquals("612 points, +22% extra roll", m.getResult());
 		assertEquals(-1, of(FaceFixtures.waiting(0), FaceFixtures.advice(Step.READY)).getCountdown());
 		assertEquals(-1, of(FaceFixtures.active(), FaceFixtures.advice(Step.CHOP)).getCountdown());
+	}
+
+	/** The tool row holds only the tools the settings call for. */
+	@Test
+	public void brazierToolsAreShownWithTheCuesOnly()
+	{
+		PanelModel on = of(FaceFixtures.active(), FaceFixtures.advice(Step.CHOP));
+		assertTrue(on.isShowTinderbox());
+		assertTrue(on.isShowHammer());
+
+		PanelModel off = PanelModels.of(FaceFixtures.active(), FaceFixtures.advice(Step.CHOP), SETTINGS.toBuilder()
+			.brazierCues(false)
+			.build(), false, null);
+		assertFalse(off.isShowTinderbox());
+		assertFalse(off.isShowHammer());
 	}
 
 	@Test

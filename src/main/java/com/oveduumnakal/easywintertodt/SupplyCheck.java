@@ -28,8 +28,8 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Works out which tools and potion steps are still missing. A tinderbox is only for lighting braziers, so it is not
- * asked for while relighting is not suggested.
+ * Works out which tools and potion steps are still missing. A tinderbox and a hammer are only for the braziers, so
+ * neither is wanted while relighting and repairing are not suggested.
  */
 final class SupplyCheck
 {
@@ -38,6 +38,18 @@ final class SupplyCheck
 
 	private SupplyCheck()
 	{
+	}
+
+	/** Returns whether the player wants a tinderbox. */
+	static boolean wantsTinderbox(AdvisorSettings settings)
+	{
+		return settings.isBrazierCues();
+	}
+
+	/** Returns whether the player wants a hammer. */
+	static boolean wantsHammer(AdvisorSettings settings)
+	{
+		return settings.isBrazierCues() && settings.isNeedHammer();
 	}
 
 	/** Returns the crates to visit, the sprouting roots to pick and the potions to mix. */
@@ -50,10 +62,10 @@ final class SupplyCheck
 		if (settings.isNeedKnife() && !s.isKnife())
 			missing.add(Target.CRATE_KNIFE);
 
-		if (settings.isNeedHammer() && !s.isHammer())
+		if (wantsHammer(settings) && !s.isHammer())
 			missing.add(Target.CRATE_HAMMER);
 
-		if (settings.isBrazierCues() && !s.isTinderbox())
+		if (wantsTinderbox(settings) && !s.isTinderbox())
 			missing.add(Target.CRATE_TINDERBOX);
 
 		missing.addAll(potionSteps(s, potionsToMake(s, settings)));

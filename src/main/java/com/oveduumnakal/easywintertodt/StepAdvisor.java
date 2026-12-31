@@ -772,8 +772,7 @@ final class StepAdvisor
 
 	private static boolean needsHammer(RoundSnapshot s, AdvisorSettings settings)
 	{
-		return settings.isBrazierCues()
-				&& settings.isNeedHammer()
+		return SupplyCheck.wantsHammer(settings)
 				&& s.getMyBrazier() == BrazierState.BROKEN
 				&& !s.isHammer();
 	}

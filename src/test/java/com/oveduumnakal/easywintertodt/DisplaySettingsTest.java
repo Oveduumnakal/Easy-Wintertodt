@@ -399,6 +399,48 @@ public class DisplaySettingsTest
 		assertFalse(game.words(FloatOverlay.class).contains("Relight +25"));
 	}
 
+	/** Between rounds a tool that no cue will use is neither shown as missing nor pointed to. */
+	@Test
+	public void brazierCuesOffHidesTheMissingTools()
+	{
+		GameObject crate = game.object(WintertodtIds.CRATE_HAMMER, new WorldPoint(1616, 4002, 0));
+		doReturn(false).when(config)
+				.brazierCues();
+		game.lobby(50);
+		game.carry(0, 0, ItemID.KNIFE, ItemID.DRAGON_AXE, ItemID.TINDERBOX, ItemID.HAMMER, ItemID.WINT_POTION4);
+		game.ticks(1);
+		BufferedImage held = game.draw(StepPanel.class);
+		game.carry(0, 0, ItemID.KNIFE, ItemID.DRAGON_AXE, ItemID.WINT_POTION4);
+		game.ticks(1);
+		assertEquals("Ready", title());
+		assertNull(game.outline(crate));
+		assertEquals("no amber box, as with both carried", amber(held), amber(game.draw(StepPanel.class)));
+
+		doReturn(true).when(config)
+				.brazierCues();
+		game.ticks(1);
+		assertTrue(amber(game.draw(StepPanel.class)) > amber(held) + 30);
+		assertNotNull(game.outline(crate));
+	}
+
+	/** The pixels in the amber of a missing tool's box. */
+	private static int amber(BufferedImage image)
+	{
+		int count = 0;
+		for (int y = 0; y < image.getHeight(); y++)
+		{
+			for (int x = 0; x < image.getWidth(); x++)
+			{
+				Color c = new Color(image.getRGB(x, y), true);
+				if (c.getAlpha() > 200 && c.getRed() > 200 && c.getGreen() > 120 && c.getGreen() < 210
+						&& c.getBlue() < 110)
+					count++;
+			}
+		}
+
+		return count;
+	}
+
 	@Test
 	public void healCue()
 	{
