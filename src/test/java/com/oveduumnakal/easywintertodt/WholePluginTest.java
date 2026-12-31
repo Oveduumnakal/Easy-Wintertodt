@@ -894,7 +894,7 @@ public class WholePluginTest
 	public void aRunThatStartsInReachKeepsTheRelightCueAllTheWay()
 	{
 		feedingRound();
-		for (int[] run : new int[][] {{8, 6, 4, 2, 1, 1}, {5, 3, 1, 1, 1, 1}, {2, 1, 1, 1, 1, 1}, {8, 8, 8, 6, 4, 2}})
+		for (int[] run : new int[][] {{6, 4, 2, 1, 1, 1}, {5, 3, 1, 1, 1, 1}, {2, 1, 1, 1, 1, 1}, {6, 6, 6, 4, 2, 1}})
 		{
 			spawnBrazier(WintertodtIds.BRAZIER_LIT);
 			ticksAt("Feed", run[0]);
@@ -912,12 +912,26 @@ public class WholePluginTest
 		ticksAt("Relight brazier", 2);
 	}
 
+	/** At the roots, 7 and 8 tiles off, the cue could not be reached in time. */
+	@Test
+	public void theRootsGetNoRelightCue()
+	{
+		feedingRound();
+		for (int away : new int[] {7, 8})
+		{
+			spawnBrazier(WintertodtIds.BRAZIER_LIT);
+			ticksAt("Feed", away);
+			spawnUnlitBrazier();
+			ticksAt("Feed", away, away, away, away);
+		}
+	}
+
 	@Test
 	public void theRelightCueEndsWhenSomebodyElseLightsIt()
 	{
 		feedingRound();
 		spawnUnlitBrazier();
-		ticksAt("Relight brazier", 8, 6);
+		ticksAt("Relight brazier", 6, 4);
 		spawnBrazier(WintertodtIds.BRAZIER_LIT);
 		ticksAt("Feed", 4);
 
