@@ -35,6 +35,7 @@ import java.util.List;
 import org.junit.Test;
 
 import net.runelite.api.GameObject;
+import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
@@ -51,6 +52,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -358,6 +360,22 @@ public class DisplaySettingsTest
 		assertEquals(0, painted(game.draw(BagTabOverlay.class)));
 		game.bagOpen = true;
 		assertEquals(0, painted(game.draw(BagOverlay.class)));
+	}
+
+	@Test
+	public void cardMenuOpensTheSettings()
+	{
+		StepPanel panel = game.injector.getInstance(StepPanel.class);
+		assertSame(game.plugin, panel.getPlugin());
+		assertEquals("Configure", panel.getMenuEntries()
+				.get(0)
+				.getOption());
+		assertEquals(MenuAction.RUNELITE_OVERLAY_CONFIG, panel.getMenuEntries()
+				.get(0)
+				.getMenuAction());
+		assertEquals("the stored place and size keep their name", "EasyWintertodtPanel", panel.getName());
+		assertTrue(panel.isMovable());
+		assertTrue(panel.isResizable());
 	}
 
 	@Test

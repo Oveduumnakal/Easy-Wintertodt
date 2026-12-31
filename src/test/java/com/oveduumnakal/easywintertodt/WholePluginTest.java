@@ -207,6 +207,7 @@ public class WholePluginTest
 			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
 			bind(ModelOutlineRenderer.class).toInstance(mock(ModelOutlineRenderer.class));
 			bind(EventBus.class).toInstance(bus);
+			bind(EasyWintertodtPlugin.class).toInstance(plugin);
 		}
 	}
 

@@ -31,7 +31,9 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 
 import net.runelite.api.Client;
+import net.runelite.api.MenuAction;
 import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
@@ -53,9 +55,10 @@ class StepPanel extends Overlay
 	private volatile PanelModel model;
 
 	@Inject
-	StepPanel(Client client, PanelPainter painter, GameDisplayHider display, EasyWintertodtConfig config,
-			Countdown countdown, HoveredWarmth hovered)
+	StepPanel(EasyWintertodtPlugin plugin, Client client, PanelPainter painter, GameDisplayHider display,
+			EasyWintertodtConfig config, Countdown countdown, HoveredWarmth hovered)
 	{
+		super(plugin);
 		this.countdown = countdown;
 		this.hovered = hovered;
 		this.client = client;
@@ -66,6 +69,7 @@ class StepPanel extends Overlay
 		setPriority(PRIORITY_HIGH);
 		setResizable(true);
 		setMinimumSize((int) Math.round(PanelPainter.SHORT_H * PanelResize.MIN_SCALE));
+		addMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OverlayManager.OPTION_CONFIGURE, "Easy Wintertodt panel");
 	}
 
 	/**
