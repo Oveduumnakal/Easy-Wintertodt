@@ -682,7 +682,9 @@ final class DrawnArena
 	{
 		Rectangle all = null;
 		for (int y = 0; y < image.getHeight(); y++)
+		{
 			for (int x = 0; x < image.getWidth(); x++)
+			{
 				if (image.getRGB(x, y) >>> 24 != 0)
 				{
 					if (all == null)
@@ -690,6 +692,8 @@ final class DrawnArena
 					else
 						all.add(new Rectangle(x, y, 1, 1));
 				}
+			}
+		}
 
 		return all == null ? new Rectangle() : all;
 	}

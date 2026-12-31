@@ -161,6 +161,7 @@ public class FloatOverlayTest
 	{
 		int count = 0;
 		for (int y = 0; y < image.getHeight(); y++)
+		{
 			for (int x = 0; x < image.getWidth(); x++)
 			{
 				Color c = new Color(image.getRGB(x, y), true);
@@ -169,6 +170,7 @@ public class FloatOverlayTest
 				if (c.getAlpha() > 100 && parts[channel] > 180 && others < 110)
 					count++;
 			}
+		}
 
 		return count;
 	}

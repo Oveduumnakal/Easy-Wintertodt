@@ -939,6 +939,7 @@ final class PanelPainter
 			double dy = Math.sin(angle) * 5;
 			g.draw(new Line2D.Double(x - dx, y - dy, x + dx, y + dy));
 			for (int end = -1; end <= 1; end += 2)
+			{
 				for (int side = -1; side <= 1; side += 2)
 				{
 					double bx = x + end * dx * 0.55;
@@ -946,6 +947,7 @@ final class PanelPainter
 					double twig = angle + (end < 0 ? Math.PI : 0) + side * 0.8;
 					g.draw(new Line2D.Double(bx, by, bx + Math.cos(twig) * 2, by + Math.sin(twig) * 2));
 				}
+			}
 		}
 	}
 

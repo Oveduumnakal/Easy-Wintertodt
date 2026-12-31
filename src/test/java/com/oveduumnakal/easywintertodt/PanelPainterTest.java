@@ -118,11 +118,13 @@ public class PanelPainterTest
 	public void nothingIsDrawnOutsideTheCardAtAnyScale()
 	{
 		for (double scale : new double[] {0.75, 1, 2, 3})
+		{
 			for (PanelModel model : awkward())
 			{
 				BufferedImage image = draw(model, scale, 300);
 				List<String> outside = new ArrayList<>();
 				for (int y = 0; y < image.getHeight(); y++)
+				{
 					for (int x = 0; x < image.getWidth(); x++)
 					{
 						boolean margin = x < PAD - 1 || y < PAD - 1 || x > PAD + PanelPainter.W * scale + 1
@@ -130,9 +132,11 @@ public class PanelPainterTest
 						if (margin && image.getRGB(x, y) != 0)
 							outside.add(x + "," + y);
 					}
+				}
 
 				assertTrue(scale + " " + outside, outside.isEmpty());
 			}
+		}
 	}
 
 	/** The low card and the bars above the player's head, with the widest texts and at low warmth. */

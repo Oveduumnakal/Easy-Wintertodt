@@ -170,13 +170,17 @@ public class FloatModelTest
 		int right = 0;
 		int bottom = 0;
 		for (int y = 0; y < 200; y++)
+		{
 			for (int x = 0; x < 400; x++)
+			{
 				if (image.getRGB(x, y) != 0)
 				{
 					left = Math.min(left, x);
 					right = Math.max(right, x);
 					bottom = Math.max(bottom, y);
 				}
+			}
+		}
 
 		assertEquals(200, (left + right) / 2.0, 1.5);
 		assertEquals(150, bottom, 1.5);
