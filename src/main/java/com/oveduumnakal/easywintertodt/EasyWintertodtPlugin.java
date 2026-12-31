@@ -37,6 +37,8 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -124,6 +126,12 @@ public class EasyWintertodtPlugin extends Plugin
 	@Inject
 	private PanelPainter painter;
 
+	@Inject
+	private VolumePreview volumePreview;
+
+	@Inject
+	private OverlapNote overlapNote;
+
 	private final StepAdvisor advisor = new StepAdvisor();
 	private final PointsLag pointsLag = new PointsLag();
 	private final ResultTimer resultTimer = new ResultTimer();
@@ -173,6 +181,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.remove(stepPanel);
 		overlayManager.remove(edgeArrow);
 		overlayManager.remove(bagTabOverlay);
+		volumePreview.cancel();
 		playerHider.shutDown();
 		gameDisplayHider.shutDown();
 		arenaTracker.shutDown();
@@ -187,6 +196,19 @@ public class EasyWintertodtPlugin extends Plugin
 	EasyWintertodtConfig provideConfig(ConfigManager configManager)
 	{
 		return configManager.getConfig(EasyWintertodtConfig.class);
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (EasyWintertodtConfig.GROUP.equals(event.getGroup()) && "volume".equals(event.getKey()))
+			volumePreview.changed();
+	}
+
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		volumePreview.cancel();
 	}
 
 	/** A short connection loss is left out on purpose: the round goes on after it. */
@@ -229,6 +251,7 @@ public class EasyWintertodtPlugin extends Plugin
 		}
 
 		floatOverlay.setRewards(rewards);
+		overlapNote.visit();
 
 		relightWindow.update(settled, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
 		RoundSnapshot snapshot = settled.toBuilder()
@@ -273,6 +296,7 @@ public class EasyWintertodtPlugin extends Plugin
 	/** Forgets the visit and stops drawing and hiding. Client thread only. */
 	private void forget()
 	{
+		overlapNote.leave();
 		advisor.reset();
 		resultTimer.reset();
 		rewardsEarned.reset();

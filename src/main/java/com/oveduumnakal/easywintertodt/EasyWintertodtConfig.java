@@ -444,4 +444,15 @@ public interface EasyWintertodtConfig extends Config
 	{
 		return Notification.OFF;
 	}
+
+	@ConfigItem(
+		keyName = "overlapNoteShown",
+		name = "Overlap note shown",
+		description = "Whether the chat note about RuneLite's Wintertodt plugin has been shown.",
+		hidden = true
+	)
+	default boolean overlapNoteShown()
+	{
+		return false;
+	}
 }

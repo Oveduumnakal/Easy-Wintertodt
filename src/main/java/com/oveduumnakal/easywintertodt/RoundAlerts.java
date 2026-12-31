@@ -128,6 +128,13 @@ class RoundAlerts
 		cheering = 0;
 	}
 
+	/** Plays one sound at the current volume, for trying out the volume setting; silent while sounds are off. */
+	void playSample()
+	{
+		if (config.soundLevel() != SoundLevel.OFF)
+			play(AlertCause.CHOPPED_ENOUGH);
+	}
+
 	/**
 	 * The gain that gives a volume setting.
 	 *
