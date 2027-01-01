@@ -26,7 +26,7 @@ dependencies {
 	testAnnotationProcessor 'org.projectlombok:lombok:1.18.30'
 
 	testImplementation 'junit:junit:4.12'
-	testImplementation 'org.mockito:mockito-core:4.11.0'
+	testImplementation 'org.mockito:mockito-core:5.14.2'
 	testImplementation group: 'net.runelite', name:'client', version: runeLiteVersion
 	testImplementation group: 'net.runelite', name:'jshell', version: runeLiteVersion
 }
@@ -95,4 +95,11 @@ tasks.register('shadowJar', Jar) {
 test {
 	// RuneLite logs to the home folder, where the tests' rounds would mix with real ones.
 	systemProperty 'user.home', temporaryDir
+
+	// -PupdateSchema writes persisted-schema.snapshot anew (see PersistedSchemaTest).
+	if (project.hasProperty('updateSchema'))
+	{
+		systemProperty 'updateSchema', 'true'
+		outputs.upToDateWhen { false }
+	}
 }

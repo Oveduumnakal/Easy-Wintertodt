@@ -140,13 +140,17 @@ public class RewardsLineTest
 		List<String> wrong = new ArrayList<>();
 		List<Integer> scores = scores();
 		for (int i = 0; i < scores.size(); i++)
+		{
 			for (String title : TITLES)
+			{
 				for (String number : NUMBERS)
 				{
 					wrong.addAll(cut(scores.get(i), title, number, false));
 					if (i % 8 == 0)
 						wrong.addAll(cut(scores.get(i), title, number, true));
 				}
+			}
+		}
 
 		assertTrue(wrong.size() + " cards, such as " + wrong.subList(0, Math.min(5, wrong.size())), wrong.isEmpty());
 	}
@@ -170,8 +174,11 @@ public class RewardsLineTest
 	public void whereTheFullLineFitsNothingChanges()
 	{
 		for (int points : new int[] {500, 505, 550, 745, 995, 1000, 1050, 1995, 13_495})
+		{
 			for (String title : TITLES)
+			{
 				for (String number : NUMBERS)
+				{
 					for (boolean noPotion : new boolean[] {false, true})
 					{
 						PanelModel model = card(points, title, number, noPotion);
@@ -185,6 +192,9 @@ public class RewardsLineTest
 						else
 							assertTrue(which + " " + now, now.contains(shortened(points)));
 					}
+				}
+			}
+		}
 	}
 
 	/** A hint, the result of a round and the card between rounds have no short form. */

@@ -107,6 +107,7 @@ public class EdgeArrowTest
 	{
 		Rectangle window = new Rectangle(0, 0, 800, 600);
 		for (List<Rectangle> layout : Arrays.asList(CLASSIC, MODERN))
+		{
 			for (int degrees = 0; degrees < 360; degrees += 3)
 			{
 				double turn = Math.toRadians(degrees);
@@ -117,6 +118,7 @@ public class EdgeArrowTest
 				assertEquals("degrees " + degrees, 0, covered(image, layout));
 				assertTrue("degrees " + degrees, painted(image) > 100);
 			}
+		}
 	}
 
 	@Test

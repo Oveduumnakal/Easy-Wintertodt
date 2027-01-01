@@ -21,7 +21,7 @@ every Java source file:
      are `/**` Javadoc and the license header opening on line 1.
  13. No access-bypass reflection (RuneLite plugin guideline): `setAccessible`,
      `sun.misc.Unsafe`/`jdk.internal.*`, reflective `getDeclaredMethod`/
-     `getDeclaredConstructor` lookups, or `Class.forName`. Gson `TypeToken`
+     `getDeclaredConstructor`/`getDeclaredField` lookups, `privateLookupIn`, or `Class.forName`. Gson `TypeToken`
      generics (`java.lang.reflect.Type`/`ParameterizedType`) and the schema
      snapshot test's structural `getDeclaredFields()` inspection are deliberately
      exempt — they read type/field shape, they don't defeat access modifiers.
@@ -60,7 +60,10 @@ REFLECTION_BANS = [
     (r'\bsun\.misc\.Unsafe\b', 'sun.misc.Unsafe'),
     (r'\bimport\s+jdk\.internal\.', 'jdk.internal'),
     (r'\.setAccessible\s*\(', 'setAccessible'),
-    (r'\bClass\.forName\s*\(', 'Class.forName'),
+    (r'\bClass\s*(?:\.\s*forName\s*\(|::\s*forName\b)', 'Class.forName'),
+    (r'\.getDeclaredField\s*\(', 'getDeclaredField'),
+    (r'\bprivateLookupIn\b', 'privateLookupIn'),
+    (r'::\s*(?:setAccessible|getDeclaredMethod|getDeclaredConstructor|getDeclaredField)\b', 'reflective method reference'),
     (r'\.getDeclaredMethod\s*\(', 'getDeclaredMethod'),
     (r'\.getDeclaredConstructor\s*\(', 'getDeclaredConstructor'),
 ]
@@ -132,6 +135,76 @@ def header_end(lines, i):
             return j
         j += 1
     return j
+
+
+def after_condition(lines, i):
+    """What follows the closing paren of the control header starting at line i, and the line it is on."""
+    depth = 0
+    for j in range(i, len(lines)):
+        code = strip_strings(lines[j]).split('//')[0]
+        for idx, c in enumerate(code):
+            if c == '(':
+                depth += 1
+            elif c == ')':
+                depth -= 1
+                if depth == 0:
+                    return code[idx + 1:].strip(), j
+
+    return '', i
+
+
+def inlined_control(lines, i, stripped):
+    """The line that carries a body on the same line as its control keyword, or None."""
+    if re.match(r'^(?:else\s+)?' + CONTROL + r'\s*\(', stripped):
+        rest, j = after_condition(lines, i)
+        do_while = stripped.startswith('while') and rest == ';'
+        return j if rest not in ('', '{') and not do_while else None
+
+    return i if re.match(r'^(?:else|do)\b(?!\s*(?:if\b|\{|$))', stripped) else None
+
+
+def statement_links(code):
+    """The most links any one method chain of the statement itself has, leaving out what is inside parentheses."""
+    flat = []
+    depth = 0
+    for c in code:
+        if c == ')':
+            depth -= 1
+
+        if depth == 0:
+            flat.append(c)
+
+        if c == '(':
+            depth += 1
+
+    most = 0
+    for operand in re.split(r'->|\breturn\b|[+\-*/%=?,:<>&|^]', ''.join(flat).replace('::', '#')):
+        hops = len(re.findall(r'\)\s*\.[A-Za-z_]', operand))
+        if hops < 2:
+            continue
+
+        first_hop = re.search(r'\)\s*\.', operand)
+        base_is_call = re.search(r'\bnew\s', operand[:first_hop.start()])
+        most = max(most, hops if base_is_call else hops + 1)
+
+    return most
+
+
+def braced_within(lines, k, ind):
+    """Whether the braceless body at line k, indented under ind, is a control statement that ends up braced."""
+    if k >= len(lines) or indent_of(lines[k]) != ind + 1:
+        return False
+
+    body = lines[k].strip()
+    if not re.match(r'^(?:if|for|while|do|switch|try|synchronized)\b', body):
+        return False
+
+    j = header_end(lines, k) if '(' in body else k
+    inner = next_code_line(lines, j)
+    if inner >= len(lines):
+        return False
+
+    return lines[inner].strip().startswith('{') or braced_within(lines, inner, ind + 1)
 
 
 def next_code_line(lines, j):
@@ -337,7 +410,7 @@ def check_file(path):
         if raw.strip() == '' and prev.strip().endswith('{') and prev.strip() != '':
             report(path, i, 'blank-after-brace', prev)
 
-        if re.match(r'^[\t ]*\}[,;)]*$', raw) and prev.strip() == '' and i > 1:
+        if re.match(r'^[\t ]*\}\s*(?:while\s*\(.*\))?[,;)]*$', raw) and prev.strip() == '' and i > 1:
             report(path, i, 'blank-before-brace', raw)
 
         prev = raw
@@ -365,40 +438,32 @@ def check_file(path):
 
         stripped = code.strip()
 
-        if (re.match(r'^(?:(?:public|protected|private|static|final|abstract)\s+)*(?:class|interface|enum)\s+[A-Z]', stripped)
+        declaration = re.sub(r'^(?:@(?!interface\b)[\w.]+(?:\([^)]*\))?\s*)+', '', stripped)
+        if (re.match(r'^(?:(?:public|protected|private|static|final|abstract|strictfp)\s+)*'
+                     r'(?:class|@?interface|enum)\s+[A-Z]', declaration)
                 and not javadoc_precedes(lines, i - 1)):
             report(path, i, 'missing-class-javadoc', raw)
 
-        if re.match(r'^' + CONTROL + r'\s*\(', stripped):
-            bal = stripped.count('(') - stripped.count(')')
-            if bal == 0:
-                after = re.sub(r'^' + CONTROL + r'\s*', '', stripped)
-                depth = 0
-                rest = ''
-                for idx, c in enumerate(after):
-                    if c == '(':
-                        depth += 1
-                    elif c == ')':
-                        depth -= 1
-                        if depth == 0:
-                            rest = after[idx + 1:].strip()
-                            break
-                if rest and rest not in ('{',) and not rest.startswith('//'):
-                    report(path, i, 'inline-control', raw)
+        inlined = inlined_control(lines, i - 1, stripped)
+        if inlined is not None:
+            report(path, inlined + 1, 'inline-control', lines[inlined])
 
-        if re.search(r'\)\s*\{[^{}]*;[^{}]*\}', code) or re.search(r'->\s*\{[^{}]*;[^{}]*\}', code):
+        if re.search(r'(?:\)|->|\b(?:else|try|finally|do|static))\s*\{[^{}]*;[^{}]*\}', code):
             report(path, i, 'one-line-body', raw)
 
         if re.search(r'->\s*\{\s*$', code):
             report(path, i, 'inline-lambda-brace', raw)
 
-        if (stripped.endswith(';') and not re.match(r'^(if|for|while|else|case|default|do|switch|import|package)\b', stripped)
-                and '->' not in code and '||' not in code and '&&' not in code and '+' not in code):
-            hops = len(re.findall(r'\)\.[A-Za-z_]', code))
-            first_hop = code.find(').')
-            base_is_call = first_hop >= 0 and re.search(r'\bnew\s', code[:first_hop])
-            links = hops if base_is_call else hops + 1
-            if hops >= 2 and links >= 3:
+        if (stripped.endswith(';')
+                and not re.match(r'^(if|for|while|else|case|default|do|switch|import|package)\b', stripped)):
+            chained = statement_links(stripped) >= 3
+            if not chained and not re.search(r'->|\|\||&&|\+', code):
+                hops = len(re.findall(r'\)\.[A-Za-z_]', code))
+                first_hop = code.find(').')
+                base_is_call = first_hop >= 0 and re.search(r'\bnew\s', code[:first_hop])
+                chained = hops >= 2 and (hops if base_is_call else hops + 1) >= 3
+
+            if chained:
                 report(path, i, 'unwrapped-chain', raw)
 
     # if/else chain and nesting uniformity
@@ -427,13 +492,18 @@ def check_file(path):
         elif chains and indent_of(lines[chains[-1][0] - 1]) == ind:
             chains[-1][2].append(braced)
 
-        if not braced and k < len(lines):
-            body = lines[k].strip()
-            if re.match(r'^(?:if|for|while|switch|try|synchronized)\b', body) and indent_of(lines[k]) == ind + 1:
-                j2 = header_end(lines, k) if '(' in body else k
-                k2 = next_code_line(lines, j2)
-                if k2 < len(lines) and lines[k2].strip().startswith('{'):
-                    report(path, i + 1, 'braceless-outer-braced-inner', lines[i])
+        if not braced and braced_within(lines, k, ind):
+            report(path, i + 1, 'braceless-outer-braced-inner', lines[i])
+
+    for i in range(len(lines)):
+        s = lines[i].strip()
+        if comment[i] or not re.match(r'^(?:(?:for|while)\s*\(|do$)', s):
+            continue
+
+        j = header_end(lines, i) if '(' in s else i
+        k = next_code_line(lines, j)
+        if k < len(lines) and not lines[k].strip().startswith('{') and braced_within(lines, k, indent_of(lines[i])):
+            report(path, i + 1, 'braceless-outer-braced-inner', lines[i])
 
     for start, _, flags in chains:
         if len(flags) > 1 and len(set(flags)) > 1:

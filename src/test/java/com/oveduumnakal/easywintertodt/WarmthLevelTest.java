@@ -74,7 +74,9 @@ public class WarmthLevelTest
 	{
 		assertEquals(30, WarmthLevel.automatic(82, 4, 4));
 		for (int level = 1; level <= 99; level++)
+		{
 			for (int warm = 0; warm <= 4; warm++)
+			{
 				for (int lit = 0; lit <= 4; lit++)
 				{
 					int hits = 3 * ((10 - warm) * 1000 / level)
@@ -82,6 +84,8 @@ public class WarmthLevelTest
 					int automatic = WarmthLevel.automatic(level, warm, lit);
 					assertTrue(automatic == WarmthLevel.MAX || automatic * 10 > hits);
 				}
+			}
+		}
 	}
 
 	/** Unknown inputs take the careful side. */

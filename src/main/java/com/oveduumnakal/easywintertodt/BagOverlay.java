@@ -193,6 +193,7 @@ final class BagOverlay extends WidgetItemOverlay
 		int reach = width - 1;
 		double fading = Math.min(FEATHER, reach) + 1.0;
 		for (int dy = -reach; dy <= reach; dy++)
+		{
 			for (int dx = -reach; dx <= reach; dx++)
 			{
 				double strength = Math.min(1, (width - Math.hypot(dx, dy)) / fading);
@@ -200,5 +201,6 @@ final class BagOverlay extends WidgetItemOverlay
 				if (alpha > wide.getRGB(x + dx, y + dy) >>> 24)
 					wide.setRGB(x + dx, y + dy, alpha << 24 | rgb & 0xFFFFFF);
 			}
+		}
 	}
 }

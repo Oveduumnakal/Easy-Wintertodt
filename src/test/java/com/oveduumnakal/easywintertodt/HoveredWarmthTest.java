@@ -128,12 +128,14 @@ public class HoveredWarmthTest
 	public void noPreviewWhenTheLeftClickDoesSomethingElse()
 	{
 		for (String option : new String[] {"Drop", "Use", "Examine"})
+		{
 			for (int itemId : new int[] {ItemID.WINT_POTION4, ItemID.SHARK})
 			{
 				MenuEntry entry = entry(BAG, itemId);
 				when(entry.getOption()).thenReturn(option);
 				assertEquals(option, 0, over(entry));
 			}
+		}
 
 		assertEquals(35, over(entry(BAG, ItemID.SHARK)));
 	}

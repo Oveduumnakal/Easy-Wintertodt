@@ -1,0 +1,39 @@
+group easywintertodt
+setting barsPosition BarsPosition UI
+setting brazierCues boolean true
+setting dangerColor Color #ffff4c4c
+setting dosesWanted int 4
+setting floatingCount boolean true
+setting glowSpeed GlowSpeed SLOW
+setting goal Goal REWARD_THEN_BURN
+setting healCue boolean true
+setting hideGameDisplay boolean true
+setting hidePlayers boolean false
+setting highlightColor Color #ffffb040
+setting highlightNextStep boolean true
+setting highlightSupplies boolean true
+setting idleTicks int 5
+setting keepFriendsVisible boolean false
+setting lowWarmth int 0
+setting needHammer boolean true
+setting notification Notification off
+setting outlineWidth int 3
+setting roundStartSeconds int 5
+setting showPanel boolean true
+setting showPyromancerHealth boolean true
+setting showRewards boolean true
+setting showStandTile boolean true
+setting soundLevel SoundLevel ALL
+setting volume int 60
+enum BarsPosition OVERHEAD
+enum BarsPosition UI
+enum GlowSpeed FAST
+enum GlowSpeed MEDIUM
+enum GlowSpeed SLOW
+enum GlowSpeed SOLID
+enum Goal KEEP_FLETCHING
+enum Goal NEVER_FLETCH
+enum Goal REWARD_THEN_BURN
+enum SoundLevel ALL
+enum SoundLevel IMPORTANT
+enum SoundLevel OFF

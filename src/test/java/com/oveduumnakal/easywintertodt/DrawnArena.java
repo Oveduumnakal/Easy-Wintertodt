@@ -37,9 +37,13 @@ import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.IntPredicate;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
+import org.slf4j.LoggerFactory;
 
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
@@ -90,6 +94,7 @@ import net.runelite.client.ui.overlay.tooltip.TooltipOverlay;
 import net.runelite.client.ui.overlay.worldmap.WorldMapOverlay;
 import net.runelite.client.util.AsyncBufferedImage;
 
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -154,6 +159,30 @@ final class DrawnArena
 	/** Whether the game fails on the next read, which the plugin takes as an error. */
 	boolean broken;
 
+	/** The first failure the plugin or the event bus has logged, which the plugin itself carries on from. */
+	private static String logged;
+
+	static
+	{
+		AppenderBase<ILoggingEvent> listener = new AppenderBase<ILoggingEvent>()
+		{
+			@Override
+			protected void append(ILoggingEvent event)
+			{
+				String from = event.getLoggerName();
+				boolean ours = from.startsWith("com.oveduumnakal") || from.equals(EventBus.class.getName());
+				if (ours && event.getThrowableProxy() != null && logged == null)
+					logged = event.getFormattedMessage() + ": " + event.getThrowableProxy()
+							.getClassName() + " " + event.getThrowableProxy()
+							.getMessage();
+			}
+		};
+		Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+		listener.setContext(root.getLoggerContext());
+		listener.start();
+		root.addAppender(listener);
+	}
+
 	private final EventBus bus = new EventBus();
 	private final Map<Integer, String> texts = new HashMap<>();
 	private final Map<Integer, Boolean> hidden = new HashMap<>();
@@ -168,6 +197,7 @@ final class DrawnArena
 	/** A plugin switched on in the arena, between rounds, with every tool in the bag. */
 	DrawnArena()
 	{
+		logged = null;
 		doReturn(GlowSpeed.SOLID).when(config)
 				.glowSpeed();
 		game();
@@ -177,6 +207,16 @@ final class DrawnArena
 		plugin.startUp();
 		bus.register(plugin);
 		runLater();
+		check();
+	}
+
+	/** Fails the test on a logged failure, so that a crash cannot pass for nothing being drawn. */
+	private void check()
+	{
+		if (broken)
+			logged = null;
+
+		assertNull("the plugin logged a failure", logged);
 	}
 
 	/** The parts of RuneLite the plugin asks for. */
@@ -383,12 +423,15 @@ final class DrawnArena
 			tick++;
 			bus.post(new GameTick());
 		}
+
+		check();
 	}
 
 	/** Posts an event as the game would. */
 	void post(Object event)
 	{
 		bus.post(event);
+		check();
 	}
 
 	/** Logs out or hops. */
@@ -510,6 +553,7 @@ final class DrawnArena
 		injector.getInstance(overlay)
 				.render(g);
 		g.dispose();
+		check();
 
 		return image;
 	}
@@ -636,7 +680,9 @@ final class DrawnArena
 	{
 		Rectangle all = null;
 		for (int y = 0; y < image.getHeight(); y++)
+		{
 			for (int x = 0; x < image.getWidth(); x++)
+			{
 				if (image.getRGB(x, y) >>> 24 != 0)
 				{
 					if (all == null)
@@ -644,6 +690,8 @@ final class DrawnArena
 					else
 						all.add(new Rectangle(x, y, 1, 1));
 				}
+			}
+		}
 
 		return all == null ? new Rectangle() : all;
 	}
