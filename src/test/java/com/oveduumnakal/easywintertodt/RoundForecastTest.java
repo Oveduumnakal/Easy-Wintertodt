@@ -151,6 +151,73 @@ public class RoundForecastTest
 		assertEquals(0, forecast.secondsLeft());
 	}
 
+	/** With no measurement yet, fewer lit braziers mean a longer round: each takes a percent in 8.4 seconds. */
+	@Test
+	public void assumedPaceFollowsLitBraziers()
+	{
+		assertEquals(840, assumed(100, 1));
+		assertEquals(420, assumed(100, 2));
+		assertEquals(280, assumed(100, 3));
+		assertEquals(210, assumed(100, 4));
+	}
+
+	/** Once one has burned, every brazier out counts as one lit, until one is lit again. */
+	@Test
+	public void allOutCountsAsOne()
+	{
+		forecast.sample(++tick, 50, 1);
+		forecast.sample(++tick, 50, 0);
+		assertEquals(420, forecast.secondsLeft());
+
+		forecast.sample(++tick, 50, 4);
+		assertEquals(105, forecast.secondsLeft());
+	}
+
+	/** While none has been seen burning, as at a start or a late join, four are assumed. */
+	@Test
+	public void noneSeenYetCountsAsFour()
+	{
+		assertEquals(210, assumed(100, 0));
+		forecast.sample(++tick, 100, 0);
+		assertEquals(210, forecast.secondsLeft());
+	}
+
+	/** A reset, or ticks running backwards, forgets that a brazier burned. */
+	@Test
+	public void newRoundHasSeenNoBrazier()
+	{
+		forecast.sample(++tick, 100, 1);
+		forecast.reset();
+		forecast.sample(++tick, 100, 0);
+		assertEquals(210, forecast.secondsLeft());
+
+		forecast.sample(++tick, 100, 1);
+		forecast.sample(1, 100, 0);
+		assertEquals(210, forecast.secondsLeft());
+	}
+
+	/** A brazier seen burning on a tick without readable energy has been seen all the same. */
+	@Test
+	public void seenWhileEnergyUnknown()
+	{
+		forecast.sample(++tick, -1, 1);
+		forecast.sample(++tick, 100, 0);
+		assertEquals(840, forecast.secondsLeft());
+	}
+
+	/** A measured time comes from the falls alone, however many braziers burn. */
+	@Test
+	public void measuredIgnoresLitBraziers()
+	{
+		fall(8, 5);
+		int measured = forecast.secondsLeft();
+		assertTrue(forecast.isMeasured());
+		forecast.sample(tick, energy, 1);
+		assertEquals(measured, forecast.secondsLeft());
+		forecast.sample(tick, energy, 4);
+		assertEquals(measured, forecast.secondsLeft());
+	}
+
 	/** How many more roots fit, with and without fletching them. */
 	@Test
 	public void rootsThatFit()
@@ -176,6 +243,13 @@ public class RoundForecastTest
 		assertEquals(5, RoundForecast.rootsThatFit(s.toBuilder()
 				.secondsLeft(-1)
 				.build(), roots -> 0));
+	}
+
+	private int assumed(int at, int litBraziers)
+	{
+		forecast.reset();
+		forecast.sample(++tick, at, litBraziers);
+		return forecast.secondsLeft();
 	}
 
 	/** Samples every tick while the energy falls one percent every {@code every} ticks. */

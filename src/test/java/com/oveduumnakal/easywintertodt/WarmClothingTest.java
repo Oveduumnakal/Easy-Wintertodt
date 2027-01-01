@@ -50,6 +50,16 @@ public class WarmClothingTest
 		assertTrue(WarmClothing.isWarm("Masori assembler max cape (l)"));
 	}
 
+	/** The two newest slayer helmets, plain and imbued. */
+	@Test
+	public void newerSlayerHelmets()
+	{
+		assertTrue(WarmClothing.isWarm("Oathplate slayer helmet"));
+		assertTrue(WarmClothing.isWarm("Oathplate slayer helmet (i)"));
+		assertTrue(WarmClothing.isWarm("Radiant slayer helmet"));
+		assertTrue(WarmClothing.isWarm("Radiant slayer helmet (i)"));
+	}
+
 	/** Look-alikes the wiki rules out, plain graceful, comments and nothing at all. */
 	@Test
 	public void notWarm()
