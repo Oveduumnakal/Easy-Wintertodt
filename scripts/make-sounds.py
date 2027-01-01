@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the plugin's three alert sounds as 16-bit mono PCM WAV files.
+"""Writes the plugin's four alert sounds as 16-bit mono PCM WAV files.
 
 The sounds are synthesised from sine waves, so they are original to this plugin and can be regenerated at any
 time with `python3 scripts/make-sounds.py`. Each one has its own rhythm and direction so they are told apart
@@ -7,6 +7,7 @@ without looking:
 
   click-again  two identical soft knocks
   step-done    three notes rising (C, E, G)
+  goal         four notes rising (C, E, G, C), the last one held
   danger       two falling two-note calls
 """
 

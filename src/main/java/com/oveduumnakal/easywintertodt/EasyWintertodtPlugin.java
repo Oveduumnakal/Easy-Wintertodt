@@ -130,12 +130,13 @@ public class EasyWintertodtPlugin extends Plugin
 	private final RewardsEarned rewardsEarned = new RewardsEarned();
 	private final RoundLog roundLog = new RoundLog();
 
-	/** An error was logged already, so it is not repeated every tick. */
+	/** An error was logged since the plugin was switched on, so it is not repeated every tick. */
 	private boolean failed;
 
 	@Override
 	protected void startUp()
 	{
+		failed = false;
 		eventBus.register(arenaTracker);
 		eventBus.register(activityTracker);
 		eventBus.register(snapshotReader);
@@ -220,12 +221,14 @@ public class EasyWintertodtPlugin extends Plugin
 		RoundSnapshot raw = snapshotReader.read();
 		RoundSnapshot settled = pointsLag.settle(raw);
 		int rewards = config.showRewards() ? snapshotReader.rewardsOwed() : -1;
-		floatOverlay.setRewards(rewards);
 		if (settled.getPhase() == RoundPhase.OUTSIDE)
 		{
 			forget();
+			floatOverlay.setRewards(rewards);
 			return;
 		}
+
+		floatOverlay.setRewards(rewards);
 
 		relightWindow.update(settled, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
 		RoundSnapshot snapshot = settled.toBuilder()
@@ -277,9 +280,7 @@ public class EasyWintertodtPlugin extends Plugin
 		highlightState.clear();
 		pointsLag.reset();
 		stepPanel.clear();
-		floatOverlay.setStep(null, null, false);
-		floatOverlay.setCountdown(false);
-		floatOverlay.setRelight(false);
+		floatOverlay.clear();
 		relightWindow.reset();
 		pyromancerOverlay.clear();
 		warmthBarHider.setHiding(false);

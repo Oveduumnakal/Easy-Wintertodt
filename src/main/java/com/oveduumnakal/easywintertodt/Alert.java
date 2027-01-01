@@ -24,7 +24,7 @@
  */
 package com.oveduumnakal.easywintertodt;
 
-/** One of the plugin's three sounds. The most important comes first. */
+/** One of the plugin's four sounds. The most important comes first. */
 enum Alert
 {
 	/** Warmth is low. */

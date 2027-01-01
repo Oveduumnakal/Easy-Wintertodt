@@ -284,7 +284,8 @@ public interface EasyWintertodtConfig extends Config
 		name = "Doses wanted",
 		description = "Rejuvenation potion doses to carry into a round.<br>"
 				+ "Fewer count as a missing supply.<br>"
-				+ "0 never asks for a potion.",
+				+ "0 leaves potions out of your supplies.<br>"
+				+ "Low warmth, or healing a downed pyromancer, can still send you for one.",
 		position = 1,
 		section = suppliesSection
 	)
@@ -348,7 +349,7 @@ public interface EasyWintertodtConfig extends Config
 	@ConfigItem(
 		keyName = "lowWarmth",
 		name = "Low-warmth level",
-		description = "Warmth at which you are told to drink.<br>"
+		description = "You are told to drink when your warmth is below this.<br>"
 				+ "0 works it out from your Firemaking level, warm clothing and the lit braziers.",
 		position = 3,
 		section = cuesSection
@@ -421,7 +422,8 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "notification",
 		name = "RuneLite notification",
 		description = "Also send a RuneLite notification for each cue, for a screen flash or pop-up.<br>"
-				+ "It follows the sound choice above, but is still sent when sounds are Off.",
+				+ "It follows the sound choice above, but is still sent when sounds are Off.<br>"
+				+ "It makes no sound of its own, and is sent while the game is focused too.",
 		position = 4,
 		section = soundsSection
 	)

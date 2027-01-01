@@ -65,7 +65,7 @@ final class Countdown
 		if (ticks <= 0)
 		{
 			lastTicks = -1;
-			if (end - now > LAST_MILLIS)
+			if (end - now > LAST_MILLIS || end <= now)
 				end = -1;
 
 			return;

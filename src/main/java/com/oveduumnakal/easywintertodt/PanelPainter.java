@@ -166,6 +166,9 @@ final class PanelPainter
 	/** The part of the energy bar's place that the time left takes. */
 	private static final double TIME_W = 32;
 
+	/** The least room between the energy bar and a time too wide for its usual place. */
+	private static final double TIME_GAP = 3;
+
 	/** The width of a card's edge while warmth is low. */
 	private static final double DANGER_EDGE = 2.6;
 
@@ -780,10 +783,11 @@ final class PanelPainter
 		flake(g, 15, y, ICE);
 		int seconds = m.getSecondsLeft();
 		String left = seconds < 0 ? "" : "~" + clockText(seconds);
-		double width = left.isEmpty() ? room : room - TIME_W;
+		Font font = size(medium, 10.5f);
+		double width = left.isEmpty() ? room : room - Math.max(TIME_W, width(left, font) + TIME_GAP);
 		double share = m.getEnergy() / 100.0;
 		bar(g, BAR_X, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
-		textRight(g, left, BAR_X + room, y + 3.8, size(medium, 10.5f), SUB);
+		textRight(g, left, BAR_X + room, y + 3.8, font, SUB);
 		value(g, y, room, percent(m.getEnergy()), TEXT);
 	}
 
