@@ -90,7 +90,9 @@ final class ArenaTracker
 	private final Map<Target, TileObject> objects = new EnumMap<>(Target.class);
 	private WorldPoint player;
 	private NPC downedPyromancer;
+	private boolean seenMyPyromancer;
 	private NPC brewma;
+	private boolean sentToLitBrazier;
 
 	@Inject
 	ArenaTracker(Client client, ClientThread clientThread)
@@ -192,7 +194,20 @@ final class ArenaTracker
 	{
 		player = at;
 		choice.update(at, braziers.keySet(), activity, roundStart);
+		if (sentToLitBrazier)
+			takeLitBrazierBeside();
+
 		refresh();
+	}
+
+	/**
+	 * Sets whether the player is being sent to a lit brazier, which becomes theirs as soon as they stand beside it.
+	 *
+	 * @param sent true while the card says to use a lit brazier
+	 */
+	void setSentToLitBrazier(boolean sent)
+	{
+		sentToLitBrazier = sent;
 	}
 
 	/**
@@ -270,7 +285,13 @@ final class ArenaTracker
 		return mine == null ? BrazierState.UNKNOWN : WintertodtIds.brazierState(mine.getId());
 	}
 
-	/** Whether the pyromancer of the player's brazier is down. */
+	/** Whether the pyromancer of the player's brazier is in view; the game sends none from far off. */
+	boolean isMyPyromancerSeen()
+	{
+		return seenMyPyromancer;
+	}
+
+	/** Whether the pyromancer of the player's brazier is in view and down. */
 	boolean isMyPyromancerDown()
 	{
 		return downedPyromancer != null;
@@ -366,6 +387,7 @@ final class ArenaTracker
 	{
 		choice.reset();
 		player = null;
+		sentToLitBrazier = false;
 		refresh();
 	}
 
@@ -458,6 +480,18 @@ final class ArenaTracker
 		return true;
 	}
 
+	private void takeLitBrazierBeside()
+	{
+		for (Map.Entry<WorldPoint, GameObject> brazier : braziers.entrySet())
+		{
+			GameObject object = brazier.getValue();
+			int beside = (object.sizeX() - 1) / 2 + 1;
+			if (object.getId() == WintertodtIds.BRAZIER_LIT && player != null
+					&& player.distanceTo2D(brazier.getKey()) <= beside)
+				choice.choose(brazier.getKey());
+		}
+	}
+
 	private GameObject mine()
 	{
 		return choice.point() == null ? null : braziers.get(choice.point());
@@ -468,6 +502,7 @@ final class ArenaTracker
 	{
 		objects.clear();
 		downedPyromancer = null;
+		seenMyPyromancer = false;
 		brewma = null;
 		WorldPoint point = choice.point();
 		WorldPoint from = point == null ? player : point;
@@ -486,10 +521,16 @@ final class ArenaTracker
 		for (NPC npc : people)
 		{
 			if (npc.getId() == NpcID.WINT_BREWMA)
+			{
 				brewma = npc;
-			else if (npc.getId() == WintertodtIds.PYROMANCER_DOWN && point != null
+			}
+			else if (point != null && WintertodtIds.isPyromancer(npc.getId())
 					&& npc.getWorldLocation().distanceTo2D(point) <= HEAL_RANGE)
-				downedPyromancer = npc;
+			{
+				seenMyPyromancer = true;
+				if (npc.getId() == WintertodtIds.PYROMANCER_DOWN)
+					downedPyromancer = npc;
+			}
 		}
 	}
 

@@ -29,6 +29,8 @@ import org.junit.Test;
 import net.runelite.api.coords.WorldPoint;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 /** When the time to relight a brazier is counted down. */
 public class RelightWindowTest
@@ -38,6 +40,7 @@ public class RelightWindowTest
 
 	private final RelightWindow window = new RelightWindow();
 	private int tick = 10;
+	private int distance = 2;
 
 	private void tick(RoundPhase phase, BrazierState state, WorldPoint point)
 	{
@@ -46,6 +49,7 @@ public class RelightWindowTest
 				.tick(tick)
 				.phase(phase)
 				.myBrazier(state)
+				.brazierDistance(distance)
 				.build(), point, tick * 600L);
 	}
 
@@ -109,6 +113,92 @@ public class RelightWindowTest
 		assertEquals(0, left());
 	}
 
+	/** Running a tile takes half a tick, so 8 tiles is the farthest that can be covered in the 4 ticks. */
+	@Test
+	public void eightTilesIsInReachAndNineIsNot()
+	{
+		distance = 8;
+		tick(BrazierState.LIT);
+		tick(BrazierState.UNLIT);
+		assertFalse(window.isOutOfReach());
+
+		distance = 9;
+		tick(BrazierState.LIT);
+		tick(BrazierState.UNLIT);
+		assertTrue(window.isOutOfReach());
+
+		distance = -1;
+		tick(BrazierState.LIT);
+		tick(BrazierState.UNLIT);
+		assertTrue(window.isOutOfReach());
+	}
+
+	@Test
+	public void onceInReachItStaysSoUntilTheBrazierBurnsOrBreaks()
+	{
+		for (BrazierState up : new BrazierState[] {BrazierState.LIT, BrazierState.BROKEN})
+		{
+			distance = 2;
+			tick(up);
+			tick(BrazierState.UNLIT);
+			distance = 30;
+			for (int i = 0; i < 8; i++)
+			{
+				tick(BrazierState.UNLIT);
+				assertFalse(window.isOutOfReach());
+			}
+
+			tick(up);
+			tick(BrazierState.UNLIT);
+			assertTrue(window.isOutOfReach());
+		}
+	}
+
+	/** Seen only once it is out, as after joining late: nobody is lighting it once that has lasted over 4 ticks. */
+	@Test
+	public void aBrazierFirstSeenOutCountsFromThere()
+	{
+		distance = 30;
+		for (int i = 0; i < 5; i++)
+		{
+			tick(BrazierState.UNLIT);
+			assertTrue("tick " + i, window.isOutOfReach());
+			assertEquals(0, left());
+		}
+
+		tick(BrazierState.UNLIT);
+		assertFalse(window.isOutOfReach());
+	}
+
+	/** It may have burned while it could not be seen; a tick or two unseen is only the object being replaced. */
+	@Test
+	public void comingBackIntoViewStartsTheCountOver()
+	{
+		distance = 30;
+		for (int i = 0; i < 6; i++)
+			tick(BrazierState.UNLIT);
+
+		tick(RoundPhase.ACTIVE, BrazierState.UNKNOWN, null);
+		tick(BrazierState.UNLIT);
+		assertFalse(window.isOutOfReach());
+
+		for (int i = 0; i < 3; i++)
+			tick(RoundPhase.ACTIVE, BrazierState.UNKNOWN, null);
+
+		tick(BrazierState.UNLIT);
+		assertTrue(window.isOutOfReach());
+	}
+
+	@Test
+	public void anUnreadableTickForgetsNothing()
+	{
+		tick(BrazierState.LIT);
+		tick(BrazierState.UNLIT);
+		tick(RoundPhase.UNKNOWN, BrazierState.UNLIT, MINE);
+		assertEquals(1800, left());
+		assertFalse(window.isOutOfReach());
+	}
+
 	@Test
 	public void onlyDuringARound()
 	{
@@ -117,5 +207,8 @@ public class RelightWindowTest
 		assertEquals(0, left());
 		tick(BrazierState.UNLIT);
 		assertEquals(0, left());
+		distance = 30;
+		tick(RoundPhase.WAITING, BrazierState.UNLIT, MINE);
+		assertFalse(window.isOutOfReach());
 	}
 }

@@ -30,21 +30,32 @@ import javax.inject.Singleton;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Counts down the time to relight a brazier that went out. Lighting takes 4 ticks and somebody nearly always starts at
- * once, and everyone who starts before the brazier burns again is paid. Runs on the real clock, so it counts smoothly.
+ * Keeps since when the player's brazier has been out. Lighting takes 4 ticks and somebody nearly always starts at
+ * once, and everyone who starts before the brazier burns again is paid. So the time to relight is counted down, on the
+ * real clock for it to count smoothly, and a player too far away to start in time is not sent. A brazier that stays out
+ * longer has nobody lighting it. One first seen out, as after joining late or coming back to it, counts from that tick.
  */
 @Singleton
 final class RelightWindow
 {
 	/** Four game ticks: 30 of 32 braziers in the logged rounds burned again after exactly this long. */
-	static final long MILLIS = 2400;
+	static final int TICKS = 4;
 
-	/** For how many ticks a brazier may be missing between burning and being out. */
+	private static final int TICK_MILLIS = 600;
+
+	static final long MILLIS = TICKS * TICK_MILLIS;
+
+	/** For how many ticks a brazier may be missing between burning and being out, or while it stays out. */
 	private static final int GAP_TICKS = 2;
 
 	private WorldPoint place;
 	private int upTick = -1;
+	private int outTick = -1;
+	private int seenTick = -1;
 	private long end = -1;
+
+	/** The player could get there in time at some tick since the brazier went out, or nobody else has lit it. */
+	private boolean reachable;
 
 	@Inject
 	RelightWindow()
@@ -60,8 +71,12 @@ final class RelightWindow
 	 */
 	void update(RoundSnapshot s, WorldPoint point, long now)
 	{
-		if (s.getPhase() != RoundPhase.ACTIVE || point != null && !point.equals(place))
+		boolean between = s.getPhase() == RoundPhase.WAITING || s.getPhase() == RoundPhase.OUTSIDE;
+		if (between || point != null && !point.equals(place))
 			reset();
+
+		if (between)
+			return;
 
 		if (point != null)
 			place = point;
@@ -70,14 +85,12 @@ final class RelightWindow
 		if (state == BrazierState.LIT || state == BrazierState.BROKEN)
 		{
 			upTick = s.getTick();
+			outTick = -1;
 			end = -1;
 		}
-		else if (state == BrazierState.UNLIT && upTick >= 0)
+		else if (state == BrazierState.UNLIT)
 		{
-			if (s.getTick() - upTick <= GAP_TICKS)
-				end = now + MILLIS;
-
-			upTick = -1;
+			out(s, now);
 		}
 	}
 
@@ -86,7 +99,10 @@ final class RelightWindow
 	{
 		place = null;
 		upTick = -1;
+		outTick = -1;
+		seenTick = -1;
 		end = -1;
+		reachable = false;
 	}
 
 	/**
@@ -98,5 +114,32 @@ final class RelightWindow
 	long left(long now)
 	{
 		return end < 0 ? 0 : Math.max(0, end - now);
+	}
+
+	/**
+	 * Whether the brazier went out so shortly ago that somebody else will light it before the player can get there.
+	 * Once the player could, this stays false until the brazier burns again, breaks or the round ends.
+	 */
+	boolean isOutOfReach()
+	{
+		return outTick >= 0 && !reachable;
+	}
+
+	private void out(RoundSnapshot s, long now)
+	{
+		int tick = s.getTick();
+		if (outTick < 0 || tick - seenTick > GAP_TICKS)
+		{
+			boolean sawItGoOut = upTick >= 0 && tick - upTick <= GAP_TICKS;
+			outTick = tick;
+			end = sawItGoOut ? now + MILLIS : -1;
+			reachable = false;
+		}
+
+		upTick = -1;
+		seenTick = tick;
+		int age = tick - outTick;
+		long run = Math.round(Timings.run(s.getBrazierDistance()) * 1000);
+		reachable |= age > TICKS || run <= (long) (TICKS - age) * TICK_MILLIS;
 	}
 }

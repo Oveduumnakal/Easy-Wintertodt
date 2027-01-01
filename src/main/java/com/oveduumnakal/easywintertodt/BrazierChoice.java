@@ -30,9 +30,9 @@ import net.runelite.api.coords.WorldPoint;
 
 /**
  * Which brazier is the player's: the one they are next to when a round starts, else last round's, else the nearest. It
- * changes when the player lights, repairs or feeds another, or chops at another corner's roots. A player who is
- * elsewhere at their first round's start, such as at the crates, has not chosen yet, so the choice follows
- * them. Only the spot is kept, since the object is replaced whenever the brazier changes.
+ * changes when the player lights, repairs or feeds another, chops at another corner's roots, or arrives at a lit one
+ * they were sent to. A player who is elsewhere at their first round's start, such as at the crates, has not chosen
+ * yet, so the choice follows them. Only the spot is kept, since the object is replaced whenever the brazier changes.
  */
 final class BrazierChoice
 {
@@ -77,6 +77,17 @@ final class BrazierChoice
 		{
 			point = nearest;
 		}
+	}
+
+	/**
+	 * Takes a brazier as the player's.
+	 *
+	 * @param brazier its spot
+	 */
+	void choose(WorldPoint brazier)
+	{
+		point = brazier;
+		locked = true;
 	}
 
 	/**

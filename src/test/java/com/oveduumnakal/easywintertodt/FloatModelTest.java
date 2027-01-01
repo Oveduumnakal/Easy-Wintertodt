@@ -110,6 +110,9 @@ public class FloatModelTest
 		assertFalse(counted(out.toBuilder()
 				.tinderbox(false)
 				.build(), Step.CHOP));
+		assertFalse(counted(out.toBuilder()
+				.relightOutOfReach(true)
+				.build(), Step.CHOP));
 	}
 
 	private static boolean counted(RoundSnapshot s, Step step)

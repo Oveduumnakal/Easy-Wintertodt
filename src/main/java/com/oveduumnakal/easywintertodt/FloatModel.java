@@ -131,8 +131,8 @@ class FloatModel
 	}
 
 	/**
-	 * Whether the time to relight is counted down. Warmth and a downed pyromancer come first, and a player already
-	 * lighting the brazier is in time.
+	 * Whether the time to relight is counted down. Warmth and a downed pyromancer come first, a player already
+	 * lighting the brazier is in time, and one who cannot get there in time is not shown it.
 	 *
 	 * @param s        the tick
 	 * @param settings the settings
@@ -144,7 +144,7 @@ class FloatModel
 		Step step = advice.getStep();
 		return (step == Step.RELIGHT || step == Step.CHOP || step == Step.BURN)
 				&& s.getActivity() != Activity.LIGHTING
-				&& StepAdvisor.canRelight(s, settings);
+				&& StepAdvisor.offersRelight(s, settings);
 	}
 
 	/**

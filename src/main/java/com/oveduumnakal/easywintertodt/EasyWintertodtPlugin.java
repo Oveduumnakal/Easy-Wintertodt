@@ -218,17 +218,22 @@ public class EasyWintertodtPlugin extends Plugin
 	private void update()
 	{
 		RoundSnapshot raw = snapshotReader.read();
-		RoundSnapshot snapshot = pointsLag.settle(raw);
+		RoundSnapshot settled = pointsLag.settle(raw);
 		int rewards = config.showRewards() ? snapshotReader.rewardsOwed() : -1;
 		floatOverlay.setRewards(rewards);
-		if (snapshot.getPhase() == RoundPhase.OUTSIDE)
+		if (settled.getPhase() == RoundPhase.OUTSIDE)
 		{
 			forget();
 			return;
 		}
 
+		relightWindow.update(settled, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
+		RoundSnapshot snapshot = settled.toBuilder()
+				.relightOutOfReach(relightWindow.isOutOfReach())
+				.build();
 		AdvisorSettings settings = settings();
 		Advice advice = advisor.advise(snapshot, settings);
+		arenaTracker.setSentToLitBrazier(advice.getStep() == Step.MOVE_BRAZIER);
 		roundLog.log(raw, advice.getStep(), activityTracker.isInterrupted());
 		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.dangerColor(),
 				config.highlightNextStep(), config.highlightSupplies());
@@ -250,7 +255,6 @@ public class EasyWintertodtPlugin extends Plugin
 		floatOverlay.setStep(config.floatingCount() ? FloatModel.of(card, advice) : null,
 				FloatModel.anchor(advice), snapshot.getActivity() == Activity.CHOPPING);
 		floatOverlay.setCountdown(config.floatingCount() && snapshot.getPhase() == RoundPhase.WAITING);
-		relightWindow.update(snapshot, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
 		floatOverlay.setRelight(config.floatingCount() && FloatModel.isRelightCounted(snapshot, settings, advice));
 		pyromancerOverlay.update(shown && snapshot.getPhase() == RoundPhase.ACTIVE);
 		boolean readable = shown && advice.getStep() != Step.UNREADABLE;

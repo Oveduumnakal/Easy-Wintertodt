@@ -65,6 +65,14 @@ final class SnapshotReader
 		InterfaceID.WintStatus.BRAZIER4,
 	};
 
+	/** The pyromancer pictures on the game's display: southwest, northwest, northeast, southeast, north being up. */
+	private static final int[] PYROMANCER_PARTS = {
+		InterfaceID.WintStatus.PYRO1,
+		InterfaceID.WintStatus.PYRO2,
+		InterfaceID.WintStatus.PYRO3,
+		InterfaceID.WintStatus.PYRO4,
+	};
+
 	private final Client client;
 	private final ArenaTracker arena;
 	private final ActivityTracker activity;
@@ -75,6 +83,9 @@ final class SnapshotReader
 
 	/** Ticks in a row in which the display could not be read. */
 	private int unreadable;
+
+	/** The last answer on whether the pyromancer of the player's brazier is down. */
+	private boolean pyromancerDown;
 
 	@Inject
 	SnapshotReader(Client client, ArenaTracker arena, ActivityTracker activity, WarmFood food)
@@ -158,7 +169,8 @@ final class SnapshotReader
 				.warmItems(warmItems(worn))
 				.firemakingLevel(client.getRealSkillLevel(Skill.FIREMAKING))
 				.myBrazier(arena.myBrazierState())
-				.myPyromancerDown(arena.isMyPyromancerDown())
+				.myPyromancerDown(readPyromancerDown(phase, points))
+				.myPyromancerUnseen(!arena.isMyPyromancerSeen())
 				.litBraziers(lit)
 				.otherBrazierLit(lit > (mineLit ? 1 : 0))
 				.brazierDistance(arena.brazierDistance())
@@ -186,6 +198,7 @@ final class SnapshotReader
 		arena.resetRound();
 		tools.reset();
 		unreadable = 0;
+		pyromancerDown = false;
 	}
 
 	/**
@@ -203,6 +216,37 @@ final class SnapshotReader
 		}
 
 		return lit;
+	}
+
+	/**
+	 * Whether the pyromancer of the player's brazier is down. In view she shows it herself; out of view the game sends
+	 * nothing of her, and its display says, with a red hat in her corner. While that cannot be read the last answer
+	 * stands.
+	 */
+	private boolean readPyromancerDown(RoundPhase phase, int points)
+	{
+		WorldPoint brazier = arena.myBrazierPoint();
+		if (arena.isMyPyromancerSeen())
+		{
+			pyromancerDown = arena.isMyPyromancerDown();
+		}
+		else if (brazier != null && phase == RoundPhase.ACTIVE && points >= 0)
+		{
+			Widget widget = client.getWidget(PYROMANCER_PARTS[corner(brazier)]);
+			pyromancerDown = widget != null && widget.getSpriteId() == WintertodtIds.SPRITE_PYROMANCER_DOWN;
+		}
+
+		return pyromancerDown;
+	}
+
+	/** The corner a brazier stands in, in the order of the display's parts: southwest 0, then clockwise. */
+	private static int corner(WorldPoint brazier)
+	{
+		boolean south = brazier.getY() < WintertodtIds.CENTRE_Y;
+		if (brazier.getX() < WintertodtIds.CENTRE_X)
+			return south ? 0 : 1;
+
+		return south ? 3 : 2;
 	}
 
 	/** Writes the display's raw texts to the log once when they cannot be read, so a report can show what changed. */

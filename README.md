@@ -51,7 +51,7 @@ shows you what to do: every click is yours.
   A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed. It moves aside
   when it would cover you or the tile to stand on.
   The last 5 seconds before a round are counted down over your brazier. When it goes out, so are the 2.4 seconds in
-  which you can still start relighting it for the points, also while you are chopping.
+  which you can still start relighting it for the points, also while you are chopping, if you can get there in time.
 
   ![The floating cards](docs/floating-cards.png)
 
@@ -102,7 +102,8 @@ shows you what to do: every click is yours.
 
 - **Heal, relight and repair**
 
-  Points you to a downed pyromancer in your corner, and to your brazier when it goes out or breaks. When no brazier is
+  Points you to a downed pyromancer in your corner, and to your brazier when it breaks. When your brazier goes out, it
+  sends you there if you can arrive before someone else is likely to light it, or if nobody does. When no brazier is
   lit and you lack the tinderbox or hammer, it points you to the crate.
 
 ### Sounds
