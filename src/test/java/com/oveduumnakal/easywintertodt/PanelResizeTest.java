@@ -201,4 +201,19 @@ public class PanelResizeTest
 		assertEquals(start, update(start.width, start.height));
 		assertEquals(new Dimension(380, 174), update(380, start.height));
 	}
+
+	@Test
+	public void aLargerCanvasEnlargesTheCardUntilThePlayerResizesIt()
+	{
+		assertEquals(new Dimension(244, 112), resize.update(null));
+		resize.setUsual(1.5);
+		Dimension larger = resize.update(null);
+		assertEquals(new Dimension(366, 168), larger);
+		assertSame(larger, resize.update(null));
+
+		Dimension own = resize.update(new Dimension(380, 174));
+		resize.setUsual(1);
+		assertSame("their own size stays", own, resize.update(own));
+		assertEquals(new Dimension(244, 112), resize.update(null));
+	}
 }

@@ -41,6 +41,7 @@ import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
@@ -181,15 +182,38 @@ final class PanelPainter
 	/** The width of an icon at scale 1, whatever the size of its picture. */
 	private static final double ICON_W = 36;
 
+	/** The panel's smallest scale with room for the game's font, which cannot shrink. Below it the own font is used. */
+	static final double GAME_FONT_FROM = 1.15;
+
+	/** The same for the plate with the bars above the player's head. */
+	static final double GAME_FONT_BARS_FROM = 1;
+
+	/** How much more room a floating card gives the game's font, so it fits a small card too. */
+	private static final double GAME_FONT_ROOM = 1.3;
+
+	/** How much lower the game's font stands next to a bar or on a badge, as its letters are higher. */
+	private static final double GAME_FONT_DROP = 0.7;
+
+	/** The size of the panel's title, which is bold in the game's font: that one has no weight in between. */
+	private static final float TITLE = 13f;
+
+	/** The most sizes kept of one of the game's fonts, as there is one for every zoom. */
+	private static final int KEPT_SIZES = 64;
+
 	/** The milliseconds a full countdown bar stands for, the game's wait between rounds. */
 	private static final double COUNTDOWN_FULL = 60_000;
 
 	private final Map<Font, Map<Float, Font>> sizes = new HashMap<>();
+	private final Map<Font, Map<Float, Font>> gameSizes = new HashMap<>();
 	private final Map<PanelIcon, List<BufferedImage>> icons = new EnumMap<>(PanelIcon.class);
 	private Font regular;
 	private Font medium;
 	private Font bold;
 	private Color danger = HighlightState.DANGER;
+	private TextStyle style = TextStyle.SMOOTH;
+
+	/** The scale of the card being drawn while it is in the game's font, 0 while it is in the plugin's own. */
+	private double gameScale;
 
 	@Inject
 	PanelPainter()
@@ -244,6 +268,41 @@ final class PanelPainter
 		danger = color;
 	}
 
+	/** Sets the font of every card. */
+	void setTextStyle(TextStyle wanted)
+	{
+		style = wanted;
+	}
+
+	/**
+	 * Chooses the font for a card. Call before any of its texts is measured or drawn.
+	 *
+	 * @param scale the card's size
+	 * @param from the smallest size at which it has room for the game's font
+	 */
+	private void letter(double scale, double from)
+	{
+		gameScale = style == TextStyle.GAME && scale >= from ? scale : 0;
+	}
+
+	/** How far down a text beside a bar or on a badge is moved. */
+	private double drop()
+	{
+		return gameScale > 0 ? GAME_FONT_DROP : 0;
+	}
+
+	/** The most room a floating card gives its texts. */
+	private double floatRoom()
+	{
+		return gameScale > 0 ? FLOAT_ROOM * GAME_FONT_ROOM : FLOAT_ROOM;
+	}
+
+	/** Where a card's edge goes: on a whole pixel in the game's font, so its lines do not shift against each other. */
+	private double edgeAt(double at)
+	{
+		return gameScale > 0 ? Math.rint(at) : at;
+	}
+
 	/**
 	 * Draws the card with its top left corner at the origin.
 	 *
@@ -255,6 +314,7 @@ final class PanelPainter
 	 */
 	void paint(Graphics2D graphics, PanelModel m, double scale, long millis, boolean bars)
 	{
+		letter(scale, GAME_FONT_FROM);
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.scale(scale, scale);
 		smooth(g);
@@ -286,8 +346,9 @@ final class PanelPainter
 	 */
 	void paintBars(Graphics2D graphics, PanelModel m, double x, double y, double scale)
 	{
+		letter(scale, GAME_FONT_BARS_FROM);
 		Graphics2D g = (Graphics2D) graphics.create();
-		g.translate(x, y);
+		g.translate(edgeAt(x), edgeAt(y));
 		g.scale(scale, scale);
 		smooth(g);
 		Tone tone = m.isWarmthLow() ? Tone.DANGER : Tone.NEUTRAL;
@@ -325,8 +386,9 @@ final class PanelPainter
 	 */
 	void paintRewards(Graphics2D graphics, int owed, int earned, double x, double y, double scale, int height)
 	{
+		letter(scale, GAME_FONT_FROM);
 		Graphics2D g = (Graphics2D) graphics.create();
-		g.translate(x, y);
+		g.translate(edgeAt(x), edgeAt(y));
 		g.scale(scale, scale);
 		smooth(g);
 		g.setColor(CARD);
@@ -406,13 +468,20 @@ final class PanelPainter
 		return shape;
 	}
 
-	/** How wide a floating card is at scale 1. */
-	double floatWidth(FloatModel m)
+	/**
+	 * How wide a floating card is, in units of its scale.
+	 *
+	 * @param m what it shows
+	 * @param scale the size it is drawn at, which the game's font does not follow evenly
+	 * @return the width at scale 1
+	 */
+	double floatWidth(FloatModel m, double scale)
 	{
-		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
-		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
-		return TEXT_LEFT + 12 + Math.max(width(clip(m.getTitle(), titleFont, FLOAT_ROOM), titleFont),
-			width(clip(m.getNumber(), numberFont, FLOAT_ROOM), numberFont));
+		letter(scale, 0);
+		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, floatRoom());
+		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, floatRoom());
+		return TEXT_LEFT + 12 + Math.max(width(clip(m.getTitle(), titleFont, floatRoom()), titleFont),
+			width(clip(m.getNumber(), numberFont, floatRoom()), numberFont));
 	}
 
 	/**
@@ -434,16 +503,15 @@ final class PanelPainter
 	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale, double aside,
 		long millis)
 	{
-		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
-		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
-		String title = clip(m.getTitle(), titleFont, FLOAT_ROOM);
-		String number = clip(m.getNumber(), numberFont, FLOAT_ROOM);
-		double w = floatWidth(m);
+		double w = floatWidth(m, scale);
+		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, floatRoom());
+		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, floatRoom());
+		String title = clip(m.getTitle(), titleFont, floatRoom());
+		String number = clip(m.getNumber(), numberFont, floatRoom());
 
 		Graphics2D g = (Graphics2D) graphics.create();
-		g.translate(tipX + aside, tipY);
+		g.translate(edgeAt(tipX + aside - w / 2 * scale), edgeAt(tipY - (FLOAT_H + FLOAT_TAIL) * scale));
 		g.scale(scale, scale);
-		g.translate(-w / 2, -FLOAT_H - FLOAT_TAIL);
 		smooth(g);
 
 		Area shape = balloon(w, FLOAT_H, 18, 7, FLOAT_TAIL, w / 2 - aside / scale);
@@ -601,7 +669,7 @@ final class PanelPainter
 		String line = m.getResult()
 			.isEmpty() ? m.getLine() : m.getResult();
 		double top = m.isNoPotion() ? room - NO_POTION_W - 4 : room;
-		Font titleFont = fit(m.getTitle(), medium, 13f, 10f, top);
+		Font titleFont = fit(m.getTitle(), medium, TITLE, 10f, top);
 		boolean numberUp = width(line, size(regular, 9.5f)) > room - numberRoom
 			&& width(m.getTitle(), titleFont) <= top - numberRoom;
 
@@ -780,7 +848,7 @@ final class PanelPainter
 		double right = cx + 19;
 		g.setColor(BADGE);
 		g.fill(new RoundRectangle2D.Double(right - width, 37, width, 11, 6, 6));
-		textRight(g, doses, right - 2, 46, font, has ? GREEN : AMBER);
+		textRight(g, doses, right - 2, 46 + drop(), font, has ? GREEN : AMBER);
 	}
 
 	private void warmthRow(Graphics2D g, PanelModel m, double y, double width)
@@ -805,7 +873,7 @@ final class PanelPainter
 		double width = left.isEmpty() ? room : room - Math.max(TIME_W, width(left, font) + TIME_GAP);
 		double share = m.getEnergy() / 100.0;
 		bar(g, BAR_X, y, width, share, blend(ENERGY, share * DEEPER), blend(ENERGY, share));
-		textRight(g, left, BAR_X + room, y + 3.8, font, SUB);
+		textRight(g, left, BAR_X + room, y + 3.8 + drop(), font, SUB);
 		value(g, y, room, percent(m.getEnergy()), TEXT);
 	}
 
@@ -888,7 +956,7 @@ final class PanelPainter
 
 	private void value(Graphics2D g, double y, double width, String text, Color color)
 	{
-		textRight(g, text, BAR_X + width + VALUE_W, y + 3.8, size(medium, 10.5f), color);
+		textRight(g, text, BAR_X + width + VALUE_W, y + 3.8 + drop(), size(medium, 10.5f), color);
 	}
 
 	private void icon(Graphics2D g, PanelIcon icon, double cx, double cy, double scale, float alpha)
@@ -962,8 +1030,22 @@ final class PanelPainter
 
 	private Font size(Font base, float size)
 	{
+		if (gameScale > 0)
+			return gameSize(base == bold || size >= TITLE, size);
+
 		return sizes.computeIfAbsent(base, key -> new HashMap<>())
 			.computeIfAbsent(size, base::deriveFont);
+	}
+
+	/** The game's font nearest to a size, at the size that is a whole number of pixels once the card is scaled. */
+	private Font gameSize(boolean heavy, float size)
+	{
+		Font sharp = GameFont.nearest(heavy, size * gameScale);
+		Map<Float, Font> kept = gameSizes.computeIfAbsent(sharp, key -> new HashMap<>());
+		if (kept.size() > KEPT_SIZES)
+			kept.clear();
+
+		return kept.computeIfAbsent((float) (sharp.getSize2D() / gameScale), sharp::deriveFont);
 	}
 
 	/** The base font at the largest size, in half steps down to the smallest, at which the text fits. */
@@ -976,17 +1058,38 @@ final class PanelPainter
 		return size(base, size);
 	}
 
-	private static void text(Graphics2D g, String text, double x, double y, Font font, Color color)
+	private void text(Graphics2D g, String text, double x, double y, Font font, Color color)
 	{
 		if (text.isEmpty())
 			return;
+
+		if (gameScale > 0)
+		{
+			sharpText(g, text, x, y, font, color);
+			return;
+		}
 
 		g.setFont(font);
 		g.setColor(color);
 		g.drawString(text, (float) x, (float) y);
 	}
 
-	private static void textRight(Graphics2D g, String text, double right, double y, Font font, Color color)
+	/** Draws a text in the game's font with every dot of its letters on whole pixels. */
+	private static void sharpText(Graphics2D g, String text, double x, double y, Font font, Color color)
+	{
+		AffineTransform card = g.getTransform();
+		Point2D at = card.transform(new Point2D.Double(x, y), null);
+		Graphics2D dots = (Graphics2D) g.create();
+		dots.setTransform(new AffineTransform());
+		dots.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+		dots.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+		dots.setFont(font.deriveFont((float) Math.rint(font.getSize2D() * card.getScaleX())));
+		dots.setColor(color);
+		dots.drawString(text, (int) Math.round(at.getX()), (int) Math.round(at.getY()));
+		dots.dispose();
+	}
+
+	private void textRight(Graphics2D g, String text, double right, double y, Font font, Color color)
 	{
 		text(g, text, right - width(text, font), y, font, color);
 	}

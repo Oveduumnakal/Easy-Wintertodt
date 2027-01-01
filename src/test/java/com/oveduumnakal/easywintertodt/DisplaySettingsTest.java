@@ -152,6 +152,60 @@ public class DisplaySettingsTest
 		assertTrue("only the floating card's tail may reach the bars", painted(under) < bars.width * bars.height / 8);
 	}
 
+	/** The letters of the game's font have no soft edges, on the panel, the floating card and the bars. */
+	@Test
+	public void textStyle()
+	{
+		brazier();
+		playing(23, 0, 200);
+		Color number = new Color(255, 176, 64);
+		BufferedImage panel = game.draw(StepPanel.class);
+		BufferedImage card = game.draw(FloatOverlay.class);
+		List<String> words = game.words(StepPanel.class);
+
+		doReturn(TextStyle.GAME).when(config)
+				.textStyle();
+		assertTrue("the panel", differing(panel, game.draw(StepPanel.class)) > 100);
+		assertTrue("the floating card", differing(card, game.draw(FloatOverlay.class)) > 100);
+		assertEquals("the same words", words, game.words(StepPanel.class));
+		assertTrue(painted(game.draw(FloatOverlay.class), number) > 50);
+
+		doReturn(BarsPosition.OVERHEAD).when(config)
+				.barsPosition();
+		game.ticks(1);
+		BufferedImage sharp = game.draw(BarsOverlay.class);
+		doReturn(TextStyle.SMOOTH).when(config)
+				.textStyle();
+		assertTrue("the bars", differing(sharp, game.draw(BarsOverlay.class)) > 30);
+	}
+
+	private static int differing(BufferedImage one, BufferedImage other)
+	{
+		int count = 0;
+		for (int y = 0; y < one.getHeight(); y++)
+			for (int x = 0; x < one.getWidth(); x++)
+				if (one.getRGB(x, y) != other.getRGB(x, y))
+					count++;
+
+		return count;
+	}
+
+	/** Not a setting, but the size the cards have until the player changes it. */
+	@Test
+	public void cardsAreLargerOnALargerCanvas()
+	{
+		brazier();
+		playing(23, 0, 200);
+		Dimension usual = panelSize();
+		int card = bounds(game.draw(FloatOverlay.class)).width;
+
+		when(game.client.getCanvasWidth()).thenReturn(2560);
+		when(game.client.getCanvasHeight()).thenReturn(1440);
+		when(game.client.getScale()).thenReturn(512 * 4 / 3);
+		assertEquals(usual.width * 4 / 3.0, panelSize().width, 1);
+		assertEquals(card * 4 / 3.0, bounds(game.draw(FloatOverlay.class)).width, 3);
+	}
+
 	@Test
 	public void highlightColor()
 	{

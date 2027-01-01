@@ -24,6 +24,7 @@ setting showPyromancerHealth boolean true
 setting showRewards boolean true
 setting showStandTile boolean true
 setting soundLevel SoundLevel ALL
+setting textStyle TextStyle SMOOTH
 setting volume int 60
 enum BarsPosition OVERHEAD
 enum BarsPosition UI
@@ -37,3 +38,5 @@ enum Goal REWARD_THEN_BURN
 enum SoundLevel ALL
 enum SoundLevel IMPORTANT
 enum SoundLevel OFF
+enum TextStyle GAME
+enum TextStyle SMOOTH

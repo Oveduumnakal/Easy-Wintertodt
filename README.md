@@ -131,6 +131,13 @@ shows you what to do: every click is yours.
   shows. Turn off "Hide the game's display" to keep both. Hold Alt and drag the panel's edge to resize it. Hold
   Shift, right-click the panel and pick "Configure" to open the settings.
 
+- **Readable on a large screen**
+
+  The panel, the floating cards and the bars grow with the game's window when it is higher than 1080p. A panel you
+  resized yourself keeps your size. If the text looks fuzzy because Stretched Mode or your screen enlarges the game, set
+  "Text style" to "Game font": RuneScape's letters stay sharp. A panel made much smaller keeps the smooth font, as the
+  game's does not fit on it.
+
 - **Hide other players**
 
   Optional. Stops drawing everyone else and their pets while you are in the Wintertodt area. "Keep friends and clan
