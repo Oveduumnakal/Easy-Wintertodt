@@ -82,7 +82,7 @@ final class BarsOverlay extends Overlay
 		if (head == null)
 			return null;
 
-		double scale = FloatOverlay.scale(client.getScale());
+		double scale = FloatOverlay.scale(client);
 		double width = PanelPainter.BARS_W * scale;
 		double tall = PanelPainter.BARS_H * scale;
 		return new Rectangle2D.Double(head.getX() - width / 2, head.getY() - GAP - tall, width, tall);
@@ -97,7 +97,8 @@ final class BarsOverlay extends Overlay
 			return null;
 
 		painter.setDanger(config.dangerColor());
-		painter.paintBars(graphics, shown, box.getX(), box.getY(), FloatOverlay.scale(client.getScale()));
+		painter.setTextStyle(config.textStyle());
+		painter.paintBars(graphics, shown, box.getX(), box.getY(), FloatOverlay.scale(client));
 
 		return null;
 	}

@@ -35,7 +35,7 @@ import java.awt.Dimension;
  */
 final class PanelResize
 {
-	/** The card until the player resizes it, 244 pixels wide. */
+	/** The card until the player resizes it, 244 pixels wide on a canvas of the usual size. */
 	static final double DEFAULT_SCALE = 244.0 / PanelPainter.W;
 
 	/** The smallest card, where the text is still readable. */
@@ -54,8 +54,21 @@ final class PanelResize
 
 	private double scale = DEFAULT_SCALE;
 
+	/** The scale until the player resizes the card. */
+	private double usual = DEFAULT_SCALE;
+
 	/** The card's height at scale 1. */
 	private int height = PanelPainter.H;
+
+	/**
+	 * Sets how much larger than {@link #DEFAULT_SCALE} the card is until the player resizes it. Their own size stays.
+	 *
+	 * @param factor how many times larger
+	 */
+	void setUsual(double factor)
+	{
+		usual = Math.min(MAX_SCALE, DEFAULT_SCALE * factor);
+	}
 
 	/**
 	 * Sets how high the card is at scale 1, which changes with its bars. The scale stays.
@@ -88,8 +101,8 @@ final class PanelResize
 	{
 		if (preferred == null)
 		{
-			if (drawn == null || scale != DEFAULT_SCALE)
-				apply(DEFAULT_SCALE);
+			if (drawn == null || scale != usual)
+				apply(usual);
 
 			begin();
 

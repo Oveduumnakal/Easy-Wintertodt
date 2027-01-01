@@ -187,6 +187,7 @@ final class FloatOverlay extends Overlay
 	public Dimension render(Graphics2D graphics)
 	{
 		painter.setDanger(config.dangerColor());
+		painter.setTextStyle(config.textStyle());
 		boolean overRoots = target == Target.ROOTS;
 		FloatModel out = relighting ? FloatModel.relight(relight.left(System.currentTimeMillis())) : null;
 		TileObject outBrazier = out == null ? null : arena.object(Target.MY_BRAZIER);
@@ -231,11 +232,11 @@ final class FloatOverlay extends Overlay
 			return;
 
 		long now = System.currentTimeMillis();
-		double scale = scale(client.getScale());
+		double scale = scale(client);
 		double aside = 0;
 		if (yielding)
 		{
-			double width = painter.floatWidth(model) * scale;
+			double width = painter.floatWidth(model, scale) * scale;
 			double tall = (PanelPainter.FLOAT_H + PanelPainter.FLOAT_TAIL) * scale;
 			Rectangle2D card = new Rectangle2D.Double(tip.getX() - width / 2, tip.getY() - tall, width, tall);
 			int left = client.getViewportXOffset();
@@ -281,12 +282,25 @@ final class FloatOverlay extends Overlay
 	}
 
 	/**
-	 * The size of a card at a zoom: it grows and shrinks with the scene, but less, so it always stays readable.
+	 * The size of a card now. The game's zoom grows with the canvas too, so that part is taken out of it first.
 	 *
-	 * @param zoom the game's zoom
+	 * @param client the game
 	 * @return the scale
 	 */
-	static double scale(int zoom)
+	static double scale(Client client)
+	{
+		double canvas = CanvasSize.factor(client);
+
+		return canvas * scale(client.getScale() / canvas);
+	}
+
+	/**
+	 * The size of a card at a zoom: it grows and shrinks with the scene, but less, so it always stays readable.
+	 *
+	 * @param zoom the game's zoom on a canvas of the usual size
+	 * @return the scale
+	 */
+	static double scale(double zoom)
 	{
 		return Math.max(0.85, Math.min(1.4, Math.sqrt(zoom / NORMAL_ZOOM)));
 	}

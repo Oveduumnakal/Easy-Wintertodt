@@ -142,7 +142,7 @@ final class PyromancerOverlay extends Overlay
 		if (head == null)
 			return null;
 
-		double scale = FloatOverlay.scale(client.getScale());
+		double scale = FloatOverlay.scale(client);
 		double tip = head.getY() - GAP;
 		double width = PanelPainter.HEALTH_W * scale;
 		double tall = (PanelPainter.HEALTH_H + PanelPainter.HEALTH_TAIL) * scale;

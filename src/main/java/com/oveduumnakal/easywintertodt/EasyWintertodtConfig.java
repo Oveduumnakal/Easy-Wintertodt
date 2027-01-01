@@ -147,12 +147,27 @@ public interface EasyWintertodtConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "textStyle",
+		name = "Text style",
+		description = "The letters on the panel and the floating cards.<br>"
+				+ "Smooth: the plugin's own font.<br>"
+				+ "Game font: RuneScape's letters, which stay sharp when Stretched Mode or your screen "
+				+ "enlarges the game.",
+		position = 4,
+		section = guidanceSection
+	)
+	default TextStyle textStyle()
+	{
+		return TextStyle.SMOOTH;
+	}
+
+	@ConfigItem(
 		keyName = "glowSpeed",
 		name = "Glow speed",
 		description = "How fast the highlight glows.<br>"
 				+ "Low warmth glows faster.<br>"
 				+ "Solid does not glow.",
-		position = 4,
+		position = 5,
 		section = guidanceSection
 	)
 	default GlowSpeed glowSpeed()
@@ -166,7 +181,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Highlight colour",
 		description = "Colour of the next-step outline.<br>"
 				+ "Heal stays blue, and low warmth has its own colour.",
-		position = 5,
+		position = 6,
 		section = guidanceSection
 	)
 	default Color highlightColor()
@@ -178,7 +193,7 @@ public interface EasyWintertodtConfig extends Config
 		keyName = "dangerColor",
 		name = "Danger colour",
 		description = "Colour of low warmth and of a missing potion, on the panel and in the arena.",
-		position = 6,
+		position = 7,
 		section = guidanceSection
 	)
 	default Color dangerColor()
@@ -193,7 +208,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Outline width",
 		description = "How thick the next-step outline is, in the arena and in your bag.<br>"
 				+ "In the bag it stops at 6, so it does not cover the next item.",
-		position = 7,
+		position = 8,
 		section = guidanceSection
 	)
 	default int outlineWidth()
@@ -207,7 +222,7 @@ public interface EasyWintertodtConfig extends Config
 		description = "Show how many are left on a small card hovering over the roots or the brazier,<br>"
 				+ "and count down over your brazier: the last 5 seconds before a round,<br>"
 				+ "and the 2.4 seconds you have to relight it for the points.",
-		position = 8,
+		position = 9,
 		section = guidanceSection
 	)
 	default boolean floatingCount()
@@ -220,7 +235,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Show rewards owed",
 		description = "Show the rewards you are owed over the reward cart in the camp, "
 				+ "and in a box next to the panel between rounds.",
-		position = 9,
+		position = 10,
 		section = guidanceSection
 	)
 	default boolean showRewards()
@@ -233,7 +248,7 @@ public interface EasyWintertodtConfig extends Config
 		name = "Show where to stand",
 		description = "Outline the tile where snowfall and a breaking brazier are least likely to hit you, "
 				+ "for what you are doing now.",
-		position = 10,
+		position = 11,
 		section = guidanceSection
 	)
 	default boolean showStandTile()

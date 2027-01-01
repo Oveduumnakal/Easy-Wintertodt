@@ -30,8 +30,10 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -246,6 +248,59 @@ public class PanelPainterTest
 				for (int x = PAD + 2 * 180; x < with.getWidth(); x++)
 					assertEquals(without.getRGB(x, y), with.getRGB(x, y));
 		}
+	}
+
+	@Test
+	public void theGamesFontStaysOnTheCardToo()
+	{
+		painter.setTextStyle(TextStyle.GAME);
+		nothingIsDrawnOutsideTheCardAtAnyScale();
+		theBarsAndTheLowCardStayInside();
+		longTextsStayOffTheRightEdge();
+	}
+
+	/** The smooth font's letters have soft edges in many shades; the game's have one colour only. */
+	@Test
+	public void theGamesFontHasNoSoftEdges()
+	{
+		PanelModel model = PanelModel.builder()
+			.title("Chop and burn")
+			.build();
+		PanelModel empty = model.toBuilder()
+			.title("")
+			.build();
+		for (double scale : new double[] {PanelPainter.GAME_FONT_FROM, PanelResize.DEFAULT_SCALE, 1.7, 2.3, 3})
+		{
+			painter.setTextStyle(TextStyle.SMOOTH);
+			assertTrue(shades(draw(model, scale, 0), draw(empty, scale, 0)) > 20);
+			painter.setTextStyle(TextStyle.GAME);
+			assertEquals(1, shades(draw(model, scale, 0), draw(empty, scale, 0)));
+		}
+	}
+
+	/** How many colours the title adds to a card. */
+	private static int shades(BufferedImage with, BufferedImage without)
+	{
+		Set<Integer> shades = new HashSet<>();
+		for (int y = 0; y < with.getHeight(); y++)
+			for (int x = 0; x < with.getWidth(); x++)
+				if (with.getRGB(x, y) != without.getRGB(x, y))
+					shades.add(with.getRGB(x, y));
+
+		return shades.size();
+	}
+
+	/** On a small panel the game's font would not fit, so the plugin's own is drawn. */
+	@Test
+	public void aSmallPanelKeepsTheSmoothFont()
+	{
+		PanelModel model = awkward().get(0);
+		BufferedImage smooth = draw(model, 1, 0);
+		painter.setTextStyle(TextStyle.GAME);
+		BufferedImage small = draw(model, 1, 0);
+		for (int y = 0; y < smooth.getHeight(); y++)
+			for (int x = 0; x < smooth.getWidth(); x++)
+				assertEquals(smooth.getRGB(x, y), small.getRGB(x, y));
 	}
 
 	@Test

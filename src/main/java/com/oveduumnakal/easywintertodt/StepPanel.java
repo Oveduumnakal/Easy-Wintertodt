@@ -134,6 +134,8 @@ class StepPanel extends Overlay
 			return null;
 
 		painter.setDanger(config.dangerColor());
+		painter.setTextStyle(config.textStyle());
+		resize.setUsual(CanvasSize.factor(client));
 		boolean bars = config.barsPosition() == BarsPosition.UI;
 		int height = bars ? PanelPainter.H : PanelPainter.SHORT_H;
 		Dimension turned = resize.setHeight(height);
