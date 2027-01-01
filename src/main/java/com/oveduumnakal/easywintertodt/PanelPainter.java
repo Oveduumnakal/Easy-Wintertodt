@@ -676,7 +676,7 @@ final class PanelPainter
 			header(g, points, extra, extra.startsWith("no ") ? SUB : GREEN);
 		}
 
-		int count = 3 + (m.isShowHammer() ? 1 : 0) + (m.isShowKnife() ? 1 : 0);
+		int count = 2 + (m.isShowTinderbox() ? 1 : 0) + (m.isShowHammer() ? 1 : 0) + (m.isShowKnife() ? 1 : 0);
 		double cx = W / 2.0 - 36 * (count - 1) / 2.0;
 		tool(g, PanelIcon.AXE, m.isAxe(), cx);
 		cx += 36;
@@ -686,8 +686,12 @@ final class PanelPainter
 			cx += 36;
 		}
 
-		tool(g, PanelIcon.TINDERBOX, m.isTinderbox(), cx);
-		cx += 36;
+		if (m.isShowTinderbox())
+		{
+			tool(g, PanelIcon.TINDERBOX, m.isTinderbox(), cx);
+			cx += 36;
+		}
+
 		if (m.isShowHammer())
 		{
 			tool(g, PanelIcon.HAMMER, m.isHammer(), cx);

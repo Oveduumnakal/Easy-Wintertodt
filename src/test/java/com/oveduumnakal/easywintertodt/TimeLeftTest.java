@@ -92,6 +92,31 @@ public class TimeLeftTest
 		assertTrue("seconds counted: " + counted, counted > 300);
 	}
 
+	/** A clock that ran out early starts again when the estimate says there is still time. */
+	@Test
+	public void theClockLeavesZero()
+	{
+		timeLeft.update(5, 0);
+		timeLeft.update(30, 10_000);
+		assertEquals(30, timeLeft.seconds(10_000));
+		assertEquals(29, timeLeft.seconds(11_000));
+	}
+
+	/** A few seconds of estimate at the very end do not make the clock jump up and run out again. */
+	@Test
+	public void theClockStaysAtZeroForAFewSeconds()
+	{
+		timeLeft.update(5, 0);
+		for (int tick = 10; tick < 40; tick++)
+		{
+			timeLeft.update(1 + tick % 9, (long) tick * TICK_MILLIS);
+			assertEquals("tick " + tick, 0, timeLeft.seconds((long) tick * TICK_MILLIS));
+		}
+
+		timeLeft.update(10, 40L * TICK_MILLIS);
+		assertEquals(10, timeLeft.seconds(40L * TICK_MILLIS));
+	}
+
 	/** A wrong clock comes back to a steady estimate. */
 	@Test
 	public void theClockCatchesUp()

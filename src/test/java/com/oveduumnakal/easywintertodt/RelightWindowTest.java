@@ -113,16 +113,19 @@ public class RelightWindowTest
 		assertEquals(0, left());
 	}
 
-	/** Running a tile takes half a tick, so 8 tiles is the farthest that can be covered in the 4 ticks. */
+	/**
+	 * Running a tile takes half a tick and the click takes a tick, so 6 tiles is the farthest that leaves time to start
+	 * lighting within the 4 ticks.
+	 */
 	@Test
-	public void eightTilesIsInReachAndNineIsNot()
+	public void sixTilesIsInReachAndSevenIsNot()
 	{
-		distance = 8;
+		distance = 6;
 		tick(BrazierState.LIT);
 		tick(BrazierState.UNLIT);
 		assertFalse(window.isOutOfReach());
 
-		distance = 9;
+		distance = 7;
 		tick(BrazierState.LIT);
 		tick(BrazierState.UNLIT);
 		assertTrue(window.isOutOfReach());
@@ -131,6 +134,22 @@ public class RelightWindowTest
 		tick(BrazierState.LIT);
 		tick(BrazierState.UNLIT);
 		assertTrue(window.isOutOfReach());
+	}
+
+	/** The chopping tile is 8 tiles off: from there it has never paid, at any tick of the outage. */
+	@Test
+	public void theRootsAreOutOfReachUntilNobodyElseHasLitIt()
+	{
+		distance = 8;
+		tick(BrazierState.LIT);
+		for (int i = 0; i <= RelightWindow.TICKS; i++)
+		{
+			tick(BrazierState.UNLIT);
+			assertTrue("tick " + i, window.isOutOfReach());
+		}
+
+		tick(BrazierState.UNLIT);
+		assertFalse(window.isOutOfReach());
 	}
 
 	@Test

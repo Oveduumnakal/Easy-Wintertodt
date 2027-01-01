@@ -82,6 +82,24 @@ public class SupplyCheckTest
 		assertTrue(SupplyCheck.missing(s, noHammer).isEmpty());
 	}
 
+	/** With "Relight and repair" off no brazier tool is used, so none is asked for. */
+	@Test
+	public void noBrazierToolsWithoutTheCues()
+	{
+		RoundSnapshot s = Snapshots.active()
+				.toBuilder()
+				.hammer(false)
+				.tinderbox(false)
+				.build();
+		AdvisorSettings off = Snapshots.settings()
+				.toBuilder()
+				.brazierCues(false)
+				.build();
+		assertEquals(EnumSet.of(Target.CRATE_HAMMER, Target.CRATE_TINDERBOX),
+				SupplyCheck.missing(s, Snapshots.settings()));
+		assertTrue(SupplyCheck.missing(s, off).isEmpty());
+	}
+
 	/** Three doses ask for one potion, and eight wanted with none for two. */
 	@Test
 	public void potionCount()

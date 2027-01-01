@@ -39,7 +39,7 @@ final class PanelModels
 	 *
 	 * @param s the tick's facts
 	 * @param a what the player is being told to do
-	 * @param settings the doses wanted and whether a hammer is needed
+	 * @param settings the doses wanted and which tools are
 	 * @param stopped the player is stopped, so the edge flashes
 	 * @param result the last round's result while it is to be shown, else empty or null
 	 * @return what to draw
@@ -73,7 +73,8 @@ final class PanelModels
 			.knife(s.isKnife())
 			.tinderbox(s.isTinderbox())
 			.hammer(s.isHammer())
-			.showHammer(settings.isNeedHammer())
+			.showHammer(SupplyCheck.wantsHammer(settings))
+			.showTinderbox(SupplyCheck.wantsTinderbox(settings))
 			.showKnife(settings.isNeedKnife())
 			.secondsLeft(s.isForecastMeasured() ? s.getSecondsLeft() : -1)
 			.doses(s.getDoses())

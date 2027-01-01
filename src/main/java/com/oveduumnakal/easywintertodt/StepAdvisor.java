@@ -65,6 +65,9 @@ final class StepAdvisor
 	/** Extra fletches the estimate must gain before the number of them goes up again, so that jitter cannot. */
 	private static final int FLETCH_RELEASE = 3;
 
+	/** How much energy must come back before the goal can be in reach again. */
+	private static final int ENERGY_RISE = 5;
+
 	private static final int HEAL_POINTS = 75;
 	static final int FIX_POINTS = 25;
 
@@ -83,8 +86,13 @@ final class StepAdvisor
 	private boolean waiting;
 	private boolean lowWarmth;
 
+	/** Feeding on was chosen over warming up, and stays chosen while there is a reason and warmth lasts. */
+	private boolean feedingCold;
+
 	/** The player was sent for a potion to heal the pyromancer with, having no other brazier to use. */
 	private boolean healTrip;
+	/** The lowest the energy has been since "XP only" was settled; -1 when not known. */
+	private int xpOnlyEnergy = -1;
 	private int knownPoints = -1;
 	private int lastWarmth = -1;
 	private int stuckSince = -1;
@@ -102,9 +110,11 @@ final class StepAdvisor
 		fitting = -1;
 		xpOnly = false;
 		xpOnlyWithoutFletching = false;
+		xpOnlyEnergy = -1;
 		scored = false;
 		waiting = false;
 		lowWarmth = false;
+		feedingCold = false;
 		healTrip = false;
 		knownPoints = -1;
 		lastWarmth = -1;
@@ -206,7 +216,8 @@ final class StepAdvisor
 
 	private Advice choose(RoundSnapshot s, AdvisorSettings settings)
 	{
-		if (lowWarmth && !isWorthFeeding(s))
+		feedingCold = lowWarmth && isWorthFeeding(s);
+		if (lowWarmth && !feedingCold)
 			return warmUp(s, settings);
 
 		if (settings.isHealCue() && (s.isInCorner() || healTrip) && s.isMyPyromancerDown() && s.getDoses() > 0)
@@ -235,15 +246,15 @@ final class StepAdvisor
 
 	/**
 	 * With no potion or food, whether to feed on in spite of low warmth: what is in the bag gets the reward, a trip
-	 * for a potion would lose it, and no standard hit can bring warmth to 0 before it is fed.
+	 * for a potion would lose it, and no standard hit can bring warmth to 0 before what the reward needs is fed. The
+	 * times only decide the start: they change with every step, and once chosen it is kept while warmth lasts.
 	 */
 	private boolean isWorthFeeding(RoundSnapshot s)
 	{
 		boolean canWarmUp = s.getDoses() > 0 || s.getFood() > 0
 				|| s.getUnfinishedPotions() > 0 && s.getHerbs() > 0;
 		int seconds = s.getSecondsLeft();
-		if (canWarmUp || !processing || xpOnly || seconds < 0 || s.getPoints() < 0
-				|| s.getPoints() >= FletchPlan.GOAL)
+		if (canWarmUp || !processing || xpOnly || s.getPoints() < 0 || s.getPoints() >= FletchPlan.GOAL)
 			return false;
 
 		int fletches = fittingFletches(s);
@@ -251,13 +262,25 @@ final class StepAdvisor
 		if (s.getPoints() + bag < FletchPlan.GOAL)
 			return false;
 
-		double needed = Timings.walk(s.getBrazierDistance()) + Timings.feed(fuel(s))
+		double needed = Timings.walk(s.getBrazierDistance()) + Timings.feed(itemsToGoal(s, fletches))
 				+ Timings.fletch(fletches, s.isFletchingKnife());
+		if (!WarmthLevel.survives(s.getWarmth(), needed, s.getFiremakingLevel(), s.getWarmItems(), s.getLitBraziers()))
+			return false;
 
-		return seconds >= needed
-				&& seconds < needed + Timings.POTION_TRIP
-				&& WarmthLevel.survives(s.getWarmth(), needed, s.getFiremakingLevel(), s.getWarmItems(),
-						s.getLitBraziers());
+		return feedingCold || seconds >= needed && seconds < needed + Timings.POTION_TRIP;
+	}
+
+	/**
+	 * The items to feed before the goal is reached, for a bag that reaches it. Kindling goes into the brazier before
+	 * roots, as in every logged round.
+	 */
+	private static int itemsToGoal(RoundSnapshot s, int fletches)
+	{
+		int missing = FletchPlan.GOAL - s.getPoints();
+		int kindling = s.getKindling() + fletches;
+		int items = Math.min(kindling, (missing + FletchPlan.KINDLING - 1) / FletchPlan.KINDLING);
+		int rest = Math.max(0, missing - kindling * FletchPlan.KINDLING);
+		return items + (rest + FletchPlan.ROOT - 1) / FletchPlan.ROOT;
 	}
 
 	private void updateLowWarmth(RoundSnapshot s, int level)
@@ -286,8 +309,8 @@ final class StepAdvisor
 	}
 
 	/**
-	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait a
-	 * full bag makes way for a potion to heal her with, while there is time for the trip.
+	 * Waiting cannot end when the brazier is out, its pyromancer down and no other brazier lit: after the usual wait
+	 * the player is sent for a potion to heal her with, while there is time for the trip. A full bag makes way for it.
 	 */
 	private void updateHealTrip(RoundSnapshot s, AdvisorSettings settings)
 	{
@@ -299,7 +322,7 @@ final class StepAdvisor
 				&& !s.isOtherBrazierLit();
 		if (!stranded)
 			healTrip = false;
-		else if (s.getDoses() == 0 && s.getFreeSlots() == 0 && fletchesNow(s) == 0 && stuckSince >= 0
+		else if (s.getDoses() == 0 && fletchesNow(s) == 0 && stuckSince >= 0
 				&& s.getTick() - stuckSince >= STUCK_TICKS
 				&& hasTime(s, Timings.POTION_TRIP + Timings.LIGHT + Timings.FEED))
 			healTrip = true;
@@ -315,16 +338,49 @@ final class StepAdvisor
 		}
 
 		int points = s.getPoints();
-		if (xpOnly || points < 0 || points >= FletchPlan.GOAL || s.getSecondsLeft() < 0)
+		if (points < 0 || points >= FletchPlan.GOAL || s.getSecondsLeft() < 0)
 			return;
 
-		double time = s.getSecondsLeft() * (s.isForecastMeasured() ? MEASURED_SLACK : UNMEASURED_SLACK);
-		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
-		if (points + bestCase(s, time, fletching) + extras < FletchPlan.GOAL)
+		if (xpOnly)
+		{
+			takeBackXpOnly(s, fletching);
+			return;
+		}
+
+		double slack = s.isForecastMeasured() ? MEASURED_SLACK : UNMEASURED_SLACK;
+		if (!reaches(s, s.getSecondsLeft() * slack, fletching))
 		{
 			xpOnly = true;
 			xpOnlyWithoutFletching = !fletching;
+			xpOnlyEnergy = s.getEnergy();
 		}
+	}
+
+	/**
+	 * Energy that comes back makes the round longer. The goal is then in reach again if it fits in the time as it is,
+	 * without the slack that gave it up, so that the two cannot take turns.
+	 */
+	private void takeBackXpOnly(RoundSnapshot s, boolean fletching)
+	{
+		int energy = s.getEnergy();
+		if (energy < 0)
+			return;
+
+		if (xpOnlyEnergy < 0 || energy < xpOnlyEnergy)
+			xpOnlyEnergy = energy;
+
+		if (energy >= xpOnlyEnergy + ENERGY_RISE && reaches(s, s.getSecondsLeft(), fletching))
+		{
+			xpOnly = false;
+			xpOnlyWithoutFletching = false;
+		}
+	}
+
+	/** Whether the goal can still be reached in a time, with a repair and, with a dose, a heal on the way. */
+	private static boolean reaches(RoundSnapshot s, double time, boolean fletching)
+	{
+		int extras = FIX_POINTS + (s.getDoses() > 0 ? HEAL_POINTS : 0);
+		return s.getPoints() + bestCase(s, time, fletching) + extras >= FletchPlan.GOAL;
 	}
 
 	/** The most points the bag and new roots can give in a time, with no walking and every hit avoided. */
@@ -662,6 +718,9 @@ final class StepAdvisor
 			return warmUp(s, settings);
 
 		Set<Target> missing = SupplyCheck.missing(s, settings);
+		if (cold && s.getDoses() == 0 && s.getFood() <= 0)
+			missing.addAll(SupplyCheck.potionSteps(s, 1));
+
 		if (missing.isEmpty())
 			return card(Step.READY, "Ready", "", Tone.NEUTRAL, PanelIcon.NONE, EnumSet.of(Target.MY_BRAZIER));
 
@@ -737,7 +796,7 @@ final class StepAdvisor
 		if (!near)
 			return "";
 
-		int planned = processing ? fletchesNow(s) : 0;
+		int planned = processing ? fletchesNow(s) : fittingFletches(s);
 		int missing = FletchPlan.GOAL - s.getPoints() - FletchPlan.bagPoints(s.getRoots(), s.getKindling())
 				- planned * (FletchPlan.KINDLING - FletchPlan.ROOT);
 
@@ -752,8 +811,7 @@ final class StepAdvisor
 
 	private static boolean needsHammer(RoundSnapshot s, AdvisorSettings settings)
 	{
-		return settings.isBrazierCues()
-				&& settings.isNeedHammer()
+		return SupplyCheck.wantsHammer(settings)
 				&& s.getMyBrazier() == BrazierState.BROKEN
 				&& !s.isHammer();
 	}

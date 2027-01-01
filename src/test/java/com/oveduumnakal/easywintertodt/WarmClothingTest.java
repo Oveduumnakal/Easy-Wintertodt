@@ -60,6 +60,19 @@ public class WarmClothingTest
 		assertTrue(WarmClothing.isWarm("Radiant slayer helmet (i)"));
 	}
 
+	/** The forms without charges are warm too; the ornamented tools are not said to be. */
+	@Test
+	public void unchargedForms()
+	{
+		assertTrue(WarmClothing.isWarm("Tome of Fire (empty)"));
+		assertTrue(WarmClothing.isWarm("Infernal axe (uncharged)"));
+		assertTrue(WarmClothing.isWarm("Infernal pickaxe (uncharged)"));
+		assertTrue(WarmClothing.isWarm("Infernal harpoon (uncharged)"));
+		assertFalse(WarmClothing.isWarm("Infernal axe (or)"));
+		assertFalse(WarmClothing.isWarm("Infernal pickaxe (or)"));
+		assertFalse(WarmClothing.isWarm("Infernal harpoon (or)"));
+	}
+
 	/** Look-alikes the wiki rules out, plain graceful, comments and nothing at all. */
 	@Test
 	public void notWarm()

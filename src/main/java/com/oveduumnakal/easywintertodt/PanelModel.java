@@ -112,6 +112,10 @@ class PanelModel
 	@Builder.Default
 	boolean showKnife = true;
 
+	/** The tinderbox is one of the tools the player wants. */
+	@Builder.Default
+	boolean showTinderbox = true;
+
 	/** Rejuvenation doses carried. */
 	int doses;
 

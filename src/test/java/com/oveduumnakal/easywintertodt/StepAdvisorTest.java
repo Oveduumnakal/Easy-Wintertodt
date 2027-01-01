@@ -542,7 +542,10 @@ public class StepAdvisorTest
 				.build());
 		assertTrue(later.isXpOnly());
 
-		Advice full = advise(Snapshots.holding(25, 25, 0));
+		Advice full = advise(Snapshots.holding(25, 25, 0)
+				.toBuilder()
+				.energy(30)
+				.build());
 		assertEquals(Step.FEED, full.getStep());
 		assertTrue(full.isXpOnly());
 	}
@@ -641,6 +644,41 @@ public class StepAdvisorTest
 				.herbs(1)
 				.build(), Step.PREP, "Get ready", "", Target.BAG_MIX);
 		assertFalse(advise(waiting).isProcessing());
+	}
+
+	/** With no doses wanted, a cold player with nothing to drink or eat is still not ready for a round. */
+	@Test
+	public void aColdPlayerWithNothingToDrinkIsNotReady()
+	{
+		settings = settings.toBuilder()
+				.dosesWanted(0)
+				.build();
+		RoundSnapshot cold = warm(Snapshots.active(), 20).toBuilder()
+				.phase(RoundPhase.WAITING)
+				.doses(0)
+				.build();
+		check(cold, Step.PREP, "Get ready", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(cold.toBuilder()
+				.unfinishedPotions(1)
+				.herbs(1)
+				.build(), Step.PREP, "Get ready", "", Target.BAG_MIX);
+		check(cold.toBuilder()
+				.freeSlots(0)
+				.build(), Step.MAKE_SPACE, "Make space", "");
+		assertEquals("Drop 1 for a potion", advise(cold.toBuilder()
+				.freeSlots(0)
+				.build()).getHint());
+
+		int level = advise(cold).getLowWarmthLevel();
+		check(warm(cold, level - 1), Step.PREP, "Get ready", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+		check(warm(cold, level), Step.READY, "Ready", "", Target.MY_BRAZIER);
+		check(warm(cold, -1), Step.READY, "Ready", "", Target.MY_BRAZIER);
+		check(cold.toBuilder()
+				.doses(1)
+				.build(), Step.DRINK, "Drink potion", "20%", Target.BAG_POTION);
+		check(cold.toBuilder()
+				.food(1)
+				.build(), Step.DRINK, "Eat food", "20%", Target.BAG_FOOD);
 	}
 
 	/** Nothing from one round reaches the next, after the lobby, after leaving, or after a reset. */
@@ -785,6 +823,120 @@ public class StepAdvisorTest
 				.build()).getHint());
 	}
 
+	/** While still chopping, the roots already held are counted as the fletches they are meant for. */
+	@Test
+	public void shortfallCountsThePlannedFletches()
+	{
+		RoundSnapshot chopping = Snapshots.holding(350, 4, 0)
+				.toBuilder()
+				.freeSlots(16)
+				.brazierDistance(3)
+				.secondsLeft(28)
+				.build();
+		Advice advice = advise(chopping);
+		assertEquals(Step.CHOP, advice.getStep());
+		assertEquals("350 / 500, 50 short", advice.getHint());
+
+		advisor.reset();
+		assertEquals("no knife, no fletches", "350 / 500, 110 short", advise(chopping.toBuilder()
+				.knife(false)
+				.build()).getHint());
+
+		advisor.reset();
+		assertEquals("no time to fletch any", "350 / 500, 110 short", advise(chopping.toBuilder()
+				.secondsLeft(12)
+				.build()).getHint());
+	}
+
+	/** "Out of reach" is taken back once the energy has risen and the goal fits with time to spare. */
+	@Test
+	public void outOfReachIsTakenBackWhenTheEnergyRises()
+	{
+		RoundSnapshot late = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(10)
+				.secondsLeft(15)
+				.build();
+		assertTrue(advise(late).isXpOnly());
+		assertTrue("a longer estimate with no more energy", advise(late.toBuilder()
+				.secondsLeft(200)
+				.build()).isXpOnly());
+		assertTrue("too small a rise", advise(late.toBuilder()
+				.energy(12)
+				.secondsLeft(200)
+				.build()).isXpOnly());
+		assertTrue("risen, but no time for it", advise(late.toBuilder()
+				.energy(40)
+				.secondsLeft(30)
+				.build()).isXpOnly());
+
+		Advice back = advise(late.toBuilder()
+				.energy(40)
+				.secondsLeft(200)
+				.build());
+		assertFalse(back.isXpOnly());
+		assertNotEquals("500 out of reach", back.getHint());
+		assertFalse("and stays back", advise(late.toBuilder()
+				.energy(38)
+				.secondsLeft(190)
+				.build()).isXpOnly());
+		assertTrue("until the time runs out again", advise(late.toBuilder()
+				.energy(8)
+				.secondsLeft(12)
+				.build()).isXpOnly());
+	}
+
+	/** The rise is counted from the lowest the energy has been since the goal was given up. */
+	@Test
+	public void outOfReachCountsTheRiseFromTheLowestEnergy()
+	{
+		RoundSnapshot late = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(30)
+				.secondsLeft(15)
+				.build();
+		assertTrue(advise(late).isXpOnly());
+		advise(late.toBuilder()
+				.energy(8)
+				.secondsLeft(10)
+				.build());
+		assertFalse(advise(late.toBuilder()
+				.energy(25)
+				.secondsLeft(200)
+				.build()).isXpOnly());
+	}
+
+	/** Right where it was given up, a little more time is not clearly enough. */
+	@Test
+	public void outOfReachNeedsAMarginToBeTakenBack()
+	{
+		RoundSnapshot s = Snapshots.holding(100, 0, 0)
+				.toBuilder()
+				.energy(10)
+				.build();
+		int given = 120;
+		while (!fresh(s, given))
+			given--;
+
+		assertTrue(advise(s.toBuilder()
+				.secondsLeft(given)
+				.build()).isXpOnly());
+		for (int more = 1; more <= 5; more++)
+			assertTrue("seconds " + (given + more), advise(s.toBuilder()
+					.energy(40)
+					.secondsLeft(given + more)
+					.build()).isXpOnly());
+	}
+
+	/** Whether a player who sees these seconds first is told the goal is out of reach. */
+	private boolean fresh(RoundSnapshot s, int seconds)
+	{
+		return new StepAdvisor().advise(s.toBuilder()
+				.secondsLeft(seconds)
+				.build(), settings)
+				.isXpOnly();
+	}
+
 	/** Leaves a lot of state behind: processing, finishing, XP only, low warmth and a score. */
 	private void dirty()
 	{
@@ -915,8 +1067,44 @@ public class StepAdvisorTest
 		assertStaysAt(Step.WAIT_BRAZIER, stranded().toBuilder()
 				.roots(20)
 				.freeSlots(5)
-				.secondsLeft(40)
+				.secondsLeft(15)
 				.build(), settings);
+	}
+
+	/** With room for a potion already, the trip starts after the same wait and nothing has to be dropped. */
+	@Test
+	public void aStrandedPlayerWithFreeSlotsIsSentToo()
+	{
+		for (int free : new int[] {2, 5, 20})
+		{
+			advisor.reset();
+			advise(feedingAFullBag());
+			RoundSnapshot stuck = stranded().toBuilder()
+					.roots(25 - free)
+					.freeSlots(free)
+					.build();
+			for (int i = 0; i < 9; i++)
+				assertEquals(Step.WAIT_BRAZIER, advise(stuck).getStep());
+
+			check(stuck, Step.GET, "Get a potion", "", Target.CRATE_POTION, Target.HERB_ROOTS);
+			assertFalse(advise(stuck).getHint()
+					.startsWith("Drop"));
+		}
+	}
+
+	/** One free slot holds only one of the two parts. */
+	@Test
+	public void aStrandedPlayerWithOneFreeSlotDropsOne()
+	{
+		advise(feedingAFullBag());
+		RoundSnapshot stuck = stranded().toBuilder()
+				.roots(24)
+				.freeSlots(1)
+				.build();
+		for (int i = 0; i < 10; i++)
+			advise(stuck);
+
+		assertEquals("Drop 1 root", advise(stuck).getHint());
 	}
 
 	@Test
@@ -939,6 +1127,12 @@ public class StepAdvisorTest
 		assertStaysAt(Step.FLETCH, stranded().toBuilder()
 				.points(200)
 				.build(), settings);
+	}
+
+	/** The start of emptying a bag, which the stranded player is part way through. */
+	private static RoundSnapshot feedingAFullBag()
+	{
+		return Snapshots.holding(525, 25, 0);
 	}
 
 	/** A full bag with nothing to fletch, the brazier out, its pyromancer down, no dose and no other brazier lit. */
@@ -1147,6 +1341,109 @@ public class StepAdvisorTest
 		assertEquals(Step.DRINK, advise(s.toBuilder()
 				.doses(1)
 				.build()).getStep());
+	}
+
+	/** Only what 500 needs has to fit and be lived through, however much more is in the bag. */
+	@Test
+	public void spareFuelDoesNotSendAColdPlayerAway()
+	{
+		RoundSnapshot kindling = cold(450, 0, 10, 15);
+		assertEquals(Step.FINISH, advise(kindling).getStep());
+
+		advisor.reset();
+		assertEquals("a potion trip still fits", Step.GO_SAFE, advise(kindling.toBuilder()
+				.secondsLeft(30)
+				.build()).getStep());
+
+		advisor.reset();
+		assertEquals("seven roots are enough", Step.FINISH, advise(warm(cold(430, 20, 0, 20), 40)).getStep());
+
+		advisor.reset();
+		assertEquals("one kindling and three roots", Step.FINISH, advise(cold(445, 12, 1, 12)).getStep());
+
+		advisor.reset();
+		assertEquals("too late even for those", Step.GO_SAFE, advise(warm(cold(430, 20, 0, 8), 40)).getStep());
+
+		advisor.reset();
+		assertEquals("too cold even for those", Step.GO_SAFE, advise(warm(cold(430, 20, 0, 20), 5)).getStep());
+	}
+
+	/** The time left and the way to the brazier change with every step, and must not turn the player round. */
+	@Test
+	public void feedingInSpiteOfTheColdIsKept()
+	{
+		RoundSnapshot far = cold(450, 0, 2, 20).toBuilder()
+				.brazierDistance(6)
+				.build();
+		assertEquals(Step.FEED, advise(far).getStep());
+		assertEquals(Step.FEED, advise(far.toBuilder()
+				.brazierDistance(2)
+				.build()).getStep());
+		assertEquals("a longer estimate", Step.FEED, advise(far.toBuilder()
+				.secondsLeft(100)
+				.build()).getStep());
+		assertEquals("no estimate", Step.FEED, advise(far.toBuilder()
+				.secondsLeft(-1)
+				.build()).getStep());
+	}
+
+	/** It ends when the cold can kill first, or when there is no longer a reason for it. */
+	@Test
+	public void feedingInSpiteOfTheColdEnds()
+	{
+		RoundSnapshot far = cold(450, 0, 2, 20).toBuilder()
+				.brazierDistance(6)
+				.build();
+		RoundSnapshot near = far.toBuilder()
+				.brazierDistance(2)
+				.build();
+		assertHoldEnds(far, near, warm(near, 5), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.brazierDistance(30)
+				.warmth(12)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.points(500)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.kindling(1)
+				.freeSlots(24)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.kindling(0)
+				.freeSlots(25)
+				.build(), Step.GO_SAFE);
+		assertHoldEnds(far, near, near.toBuilder()
+				.doses(1)
+				.build(), Step.DRINK);
+		assertHoldEnds(far, near, near.toBuilder()
+				.food(1)
+				.build(), Step.DRINK);
+
+		advisor.reset();
+		assertEquals(Step.FEED, advise(far).getStep());
+		advise(near.toBuilder()
+				.phase(RoundPhase.WAITING)
+				.build());
+		assertEquals("a new round starts afresh", Step.GO_SAFE, advise(near).getStep());
+	}
+
+	/** Feeding is held from the first tick to the second, and the third ends it for good. */
+	private void assertHoldEnds(RoundSnapshot start, RoundSnapshot held, RoundSnapshot end, Step after)
+	{
+		advisor.reset();
+		assertEquals(Step.FEED, advise(start).getStep());
+		assertEquals(Step.FEED, advise(held).getStep());
+		assertEquals(after, advise(end).getStep());
+	}
+
+	/** Below the low-warmth level with nothing to drink or eat. */
+	private static RoundSnapshot cold(int points, int roots, int kindling, int seconds)
+	{
+		return warm(Snapshots.holding(points, roots, kindling), 29).toBuilder()
+				.doses(0)
+				.secondsLeft(seconds)
+				.build();
 	}
 
 	/** The count goes down with every slot freed, until there is room for both parts of a potion. */
