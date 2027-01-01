@@ -136,7 +136,7 @@ final class AlertCauses
 	}
 
 	/** What the bag calls for, whatever goes before it, so a warmth or heal step never holds a sound back. */
-	private static Step bagStep(Advice a)
+	static Step bagStep(Advice a)
 	{
 		return a.getBagStep() == null ? a.getStep() : a.getBagStep();
 	}
@@ -286,7 +286,7 @@ final class AlertCauses
 	}
 
 	/** Whether a step comes only once nothing is left to fletch. */
-	private static boolean isDoneFletching(Step step)
+	static boolean isDoneFletching(Step step)
 	{
 		return step == Step.FEED || step == Step.FINISH || step == Step.WAIT_BRAZIER || step == Step.MOVE_BRAZIER;
 	}

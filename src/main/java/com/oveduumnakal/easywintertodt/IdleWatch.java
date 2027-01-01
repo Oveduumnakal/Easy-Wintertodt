@@ -28,7 +28,8 @@ import java.util.Arrays;
 
 /**
  * Decides when a stop is worth a sound, once per stop. It is immediate when fletching or feeding is interrupted, or
- * when the action in hand runs out of roots or bag space. Otherwise it takes a number of ticks with no animation,
+ * when the action in hand runs out of roots or bag space. Fletching that is no longer needed has had its own sound, so
+ * an interruption ends nothing then. Otherwise it takes a number of ticks with no animation,
  * movement or bag change, counted from the last sign of the action. Nothing counts between rounds, while waiting on
  * purpose, or outside the area.
  *
@@ -81,7 +82,7 @@ final class IdleWatch
 
 		Activity now = s.getActivity() == null ? Activity.IDLE : s.getActivity();
 		if (a.getStep() == Step.WAIT_BRAZIER)
-			return waitForBrazier(now, interrupted);
+			return waitForBrazier(now, a, interrupted);
 
 		if (waited)
 		{
@@ -103,7 +104,7 @@ final class IdleWatch
 			work = now;
 
 		boolean abrupt = now != Activity.MOVING
-			&& (interrupted && (work == Activity.FLETCHING || work == Activity.FEEDING) || ranOut(previous, s));
+			&& (interrupted && isCutShort(work, a) || ranOut(previous, s));
 		if (now == Activity.MOVING)
 			work = Activity.IDLE;
 
@@ -171,10 +172,10 @@ final class IdleWatch
 	 * Waiting for the brazier is no stop, but the player is told when it is what ended their work. The end of the wait
 	 * counts as a stop at once.
 	 */
-	private boolean waitForBrazier(Activity now, boolean interrupted)
+	private boolean waitForBrazier(Activity now, Advice a, boolean interrupted)
 	{
 		Activity before = isWork(now) ? now : work;
-		boolean cut = interrupted && (before == Activity.FEEDING || before == Activity.FLETCHING);
+		boolean cut = interrupted && isCutShort(before, a);
 		reset();
 		waited = true;
 		work = cut || now == Activity.MOVING ? Activity.IDLE : before;
@@ -209,6 +210,13 @@ final class IdleWatch
 			return roots > 0 && s.getRoots() == 0;
 
 		return work == Activity.FEEDING && fuel > 0 && s.getRoots() + s.getKindling() == 0;
+	}
+
+	/** Whether an interruption ends work that the player has to click again for. */
+	private static boolean isCutShort(Activity work, Advice a)
+	{
+		return work == Activity.FEEDING
+			|| work == Activity.FLETCHING && !AlertCauses.isDoneFletching(AlertCauses.bagStep(a));
 	}
 
 	private static boolean isWork(Activity activity)

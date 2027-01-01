@@ -37,6 +37,12 @@ final class ActivityModel
 	 */
 	static final int GRACE_TICKS = 3;
 
+	/**
+	 * The most ticks fletching goes without a new kindling. A root takes 3 with the fletching knife and 4 with a knife,
+	 * and clicking again halfway starts it over: 6 was the longest seen in game.
+	 */
+	static final int STALL_TICKS = 6;
+
 	private Activity activity = Activity.IDLE;
 
 	/** The last tick settled. */
@@ -53,6 +59,15 @@ final class ActivityModel
 
 	private boolean pendingInterrupt;
 	private boolean interrupted;
+
+	/** The last tick on which fletching began, made a kindling or was done walking. */
+	private int fletchedTick;
+
+	/** The last tick ended with the player fletching. */
+	private boolean fletching;
+
+	/** Fletching came to nothing, and its animation is still playing. */
+	private boolean stalled;
 
 	private int roots;
 	private int kindling;
@@ -71,6 +86,7 @@ final class ActivityModel
 		int upcoming = now + 1;
 		if (message.startsWith(WintertodtIds.CHAT_FLETCH))
 		{
+			stalled = false;
 			set(upcoming, Activity.FLETCHING);
 			return;
 		}
@@ -111,7 +127,10 @@ final class ActivityModel
 	{
 		int upcoming = now + 1;
 		if (shown != null && upcoming >= ignoreUntilTick && !isPickup(shown))
+		{
+			stalled = false;
 			set(upcoming, shown);
+		}
 	}
 
 	/**
@@ -132,6 +151,8 @@ final class ActivityModel
 		lapsedTicks = 0;
 		boolean mixed = false;
 		boolean pickup = isPickup(current);
+		boolean made = nowKindling > kindling;
+		stalled &= current == Activity.FLETCHING;
 		if (bagKnown)
 		{
 			boolean drank = nowDoses < doses && (activity == Activity.CHOPPING || activity == Activity.FLETCHING
@@ -151,13 +172,14 @@ final class ActivityModel
 
 		if (mixed)
 			set(now, Activity.MIXING);
-		else if (current != null && now > ignoreUntilTick && !pickup)
+		else if (current != null && now > ignoreUntilTick && !pickup && !stalled)
 			set(now, current);
 		else if (moved)
 			activity = Activity.MOVING;
 		else if (activity == Activity.MOVING || now - evidenceTick > GRACE_TICKS)
 			lapse();
 
+		watchFletching(made || moved);
 		interrupted = pendingInterrupt;
 		pendingInterrupt = false;
 	}
@@ -202,7 +224,30 @@ final class ActivityModel
 		lapsedTicks = 0;
 		pendingInterrupt = false;
 		interrupted = false;
+		fletchedTick = 0;
+		fletching = false;
+		stalled = false;
 		bagKnown = false;
+	}
+
+	/**
+	 * Ends fletching that makes nothing. A hit that lands just before the click takes effect cancels the fletching,
+	 * but its animation plays on for several ticks.
+	 */
+	private void watchFletching(boolean progress)
+	{
+		boolean going = fletching;
+		fletching = activity == Activity.FLETCHING;
+		if (!fletching || !going || progress)
+		{
+			fletchedTick = now;
+		}
+		else if (now - fletchedTick > STALL_TICKS)
+		{
+			interrupt(now);
+			fletching = false;
+			stalled = true;
+		}
 	}
 
 	/** The feeding animation with nothing to feed is only the player taking something, such as from a crate. */

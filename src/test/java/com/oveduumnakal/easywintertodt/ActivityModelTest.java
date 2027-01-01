@@ -167,6 +167,75 @@ public class ActivityModelTest
 		assertEquals(Activity.FLETCHING, quiet());
 	}
 
+	private void fletchWithoutKindling(int ticks)
+	{
+		for (int i = 0; i < ticks; i++)
+		{
+			assertEquals("tick " + i, Activity.FLETCHING, tick(Activity.FLETCHING, false));
+			assertFalse(model.isInterrupted());
+		}
+	}
+
+	/** Seen in game: a hit one tick before the click took effect, and then 8 ticks of fletching for nothing. */
+	@Test
+	public void fletchingThatMakesNothingIsAnInterruption()
+	{
+		quiet();
+		model.message(COLD);
+		quiet();
+		model.animation(Activity.FLETCHING);
+		fletchWithoutKindling(ActivityModel.STALL_TICKS + 1);
+
+		assertEquals(Activity.IDLE, tick(Activity.FLETCHING, false));
+		assertTrue(model.isInterrupted());
+		for (int i = 0; i < 5; i++)
+		{
+			assertEquals("the animation playing on", Activity.IDLE, tick(Activity.FLETCHING, false));
+			assertFalse(model.isInterrupted());
+		}
+
+		assertEquals(Activity.IDLE, quiet());
+		model.animation(Activity.FLETCHING);
+		assertEquals(Activity.FLETCHING, tick(Activity.FLETCHING, false));
+	}
+
+	@Test
+	public void aKindlingEndsAStallThatWasNone()
+	{
+		fletchWithoutKindling(ActivityModel.STALL_TICKS + 1);
+		assertEquals(Activity.IDLE, tick(Activity.FLETCHING, false));
+
+		roots--;
+		kindling++;
+		model.message("You carefully fletch the root into a bundle of kindling.");
+		assertEquals(Activity.FLETCHING, tick(Activity.FLETCHING, false));
+	}
+
+	@Test
+	public void clickingAgainHalfwayThroughAFletchIsNoStall()
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			fletchWithoutKindling(ActivityModel.STALL_TICKS);
+			roots--;
+			kindling++;
+		}
+	}
+
+	/** The animation plays on while the player walks off to the brazier. */
+	@Test
+	public void walkingAwayFromFletchingIsNoStall()
+	{
+		fletchWithoutKindling(4);
+		for (int i = 0; i < 6; i++)
+		{
+			tick(Activity.FLETCHING, true);
+			assertFalse(model.isInterrupted());
+		}
+
+		fletchWithoutKindling(ActivityModel.STALL_TICKS);
+	}
+
 	@Test
 	public void lastRootFletchedIsAnInterruption()
 	{

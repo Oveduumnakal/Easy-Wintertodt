@@ -101,9 +101,44 @@ public class IdleWatchTest
 	public void interruptedFletchingFiresAtOnceAndOnlyOnce()
 	{
 		tick(doing(Activity.FLETCHING, 5, 3, 0));
-		assertTrue(interrupted(doing(Activity.IDLE, 5, 3, 0)));
-		assertFalse(interrupted(doing(Activity.IDLE, 5, 3, 0)));
+		assertTrue(at(Step.FLETCH, doing(Activity.IDLE, 5, 3, 0), true));
+		assertFalse(at(Step.FLETCH, doing(Activity.IDLE, 5, 3, 0), true));
 		assertEquals(0, firedOver(doing(Activity.IDLE, 5, 3, 0), 20));
+	}
+
+	/** Seen in game: the sound for having fletched enough, and a hit one tick later. */
+	@Test
+	public void interruptedFletchingThatIsNoLongerNeededOnlyCountsWhenThePlayerStaysPut()
+	{
+		for (Step step : new Step[] {Step.FEED, Step.FINISH, Step.MOVE_BRAZIER})
+		{
+			watch.reset();
+			at(Step.FLETCH, doing(Activity.FLETCHING, 9, 15, 0), false);
+			at(step, doing(Activity.FLETCHING, 8, 16, 0), false);
+			RoundSnapshot idle = doing(Activity.IDLE, 8, 16, 0);
+			assertFalse(step + " interrupted", at(step, idle, true));
+			for (int i = 0; i < 3; i++)
+				assertFalse(step + " quiet " + i, at(step, idle, false));
+
+			assertTrue(step + " still there", at(step, idle, false));
+		}
+	}
+
+	@Test
+	public void fletchingForNothingMoreIsNotCutShortByTheBrazierGoingOut()
+	{
+		at(Step.FLETCH, doing(Activity.FLETCHING, 9, 15, 0), false);
+		at(Step.WAIT_BRAZIER, doing(Activity.FLETCHING, 8, 16, 0), false);
+		assertFalse(at(Step.WAIT_BRAZIER, doing(Activity.IDLE, 8, 16, 0), true));
+		assertTrue("it can be used again", at(Step.FEED, doing(Activity.IDLE, 8, 16, 0), false));
+	}
+
+	/** A warmth step on top changes nothing about the fletching underneath. */
+	@Test
+	public void interruptedFletchingUnderAWarmthStepStillFiresAtOnce()
+	{
+		at(Step.FLETCH, doing(Activity.FLETCHING, 9, 15, 0), false);
+		assertTrue(at(Step.DRINK, doing(Activity.IDLE, 9, 15, 0), true));
 	}
 
 	@Test
