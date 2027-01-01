@@ -135,7 +135,7 @@ final class SnapshotReader
 		boolean roundStart = phases.isRoundStart();
 
 		Activity doing = activity.tick(player, at, bag);
-		arena.update(at, doing, phases.sawStart());
+		arena.update(at, doing, phases.sawStart(), phase == RoundPhase.WAITING);
 		int lit = Math.max(arena.litBraziers(), litOnDisplay());
 		boolean mineLit = arena.myBrazierState() == BrazierState.LIT;
 		watchDisplay(phase, points);

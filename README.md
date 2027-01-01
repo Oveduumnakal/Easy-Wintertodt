@@ -51,8 +51,9 @@ shows you what to do: every click is yours.
 
   A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed. It moves aside
   when it would cover you or the tile to stand on.
-  The last 5 seconds before a round are counted down over your brazier. When it goes out within 6 tiles of you, so are
-  the 2.4 seconds in which you can still start relighting it for the points. From the roots that is hardly ever.
+  The last 5 seconds before a round are counted down over your brazier. To change which one is yours, stop beside
+  another between rounds. When your brazier goes out within 6 tiles of you, the 2.4 seconds in which you can still
+  start relighting it for the points are counted down too. From the roots that is hardly ever.
 
   ![The floating cards](docs/floating-cards.png)
 

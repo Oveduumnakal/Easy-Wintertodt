@@ -1106,6 +1106,29 @@ public class WholePluginTest
 		ticksAt("Get a tinderbox", 12);
 	}
 
+	/** The next round's brazier is where the player waits, so the outline and the countdown are there before it. */
+	@Test
+	public void waitingBesideAnotherBrazierMakesItTheirs()
+	{
+		WorldPoint other = new WorldPoint(1639, 3998, 0);
+		ArenaTracker arena = injector.getInstance(ArenaTracker.class);
+		spawnUnlitBrazier();
+		spawnBrazier(WintertodtIds.BRAZIER_UNLIT, other);
+		lobby();
+		assertEquals(MINE, arena.myBrazierPoint());
+
+		at = new WorldPoint(1636, 3998, 0);
+		ticks(1);
+		assertEquals("still walking", MINE, arena.myBrazierPoint());
+
+		ticks(1);
+		assertEquals(other, arena.myBrazierPoint());
+
+		at = new WorldPoint(1630, 3985, 0);
+		ticks(2);
+		assertEquals("at the crates", other, arena.myBrazierPoint());
+	}
+
 	/** Once there, the lit brazier is the player's, so a relit old one does not call them back. */
 	@Test
 	public void theLitBrazierTheCardSentThePlayerToBecomesTheirs()

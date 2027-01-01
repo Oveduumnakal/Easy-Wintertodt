@@ -29,10 +29,11 @@ import java.util.Collection;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Which brazier is the player's: the one they are next to when a round starts, else last round's, else the nearest. It
- * changes when the player lights, repairs or feeds another, chops at another corner's roots, or arrives at a lit one
- * they were sent to. A player who is elsewhere at their first round's start, such as at the crates, has not chosen
- * yet, so the choice follows them. Only the spot is kept, since the object is replaced whenever the brazier changes.
+ * Which brazier is the player's: the one they stop beside between rounds or are next to when a round starts, else last
+ * round's, else the nearest. It changes when the player lights, repairs or feeds another, chops at another corner's
+ * roots, or arrives at a lit one they were sent to. A player who is elsewhere at their first round's start, such as at
+ * the crates, has not chosen yet, so the choice follows them. Only the spot is kept, since the object is replaced
+ * whenever the brazier changes.
  */
 final class BrazierChoice
 {
@@ -59,15 +60,19 @@ final class BrazierChoice
 	 * @param activity   what the player is doing
 	 * @param roundStart whether a round started on this tick with the player here; joining a running round is
 	 *                   not a start, so the choice follows the player until they use a brazier
+	 * @param waiting    whether this is the wait between rounds, in which stopping beside a brazier picks it; walking
+	 *                   past one does not
 	 */
-	void update(WorldPoint player, Collection<WorldPoint> braziers, Activity activity, boolean roundStart)
+	void update(WorldPoint player, Collection<WorldPoint> braziers, Activity activity, boolean roundStart,
+			boolean waiting)
 	{
 		WorldPoint nearest = nearest(player, braziers);
 		int away = nearest == null ? Integer.MAX_VALUE : player.distanceTo2D(nearest);
 		boolean working = activity == Activity.LIGHTING || activity == Activity.REPAIRING
 				|| activity == Activity.FEEDING;
 		chopTicks = activity == Activity.CHOPPING ? chopTicks + 1 : 0;
-		boolean here = away <= WORKING_RANGE && (working || roundStart);
+		boolean stopped = waiting && activity != Activity.MOVING;
+		boolean here = away <= WORKING_RANGE && (working || roundStart || stopped);
 		if (here || away <= CORNER_RANGE && chopTicks >= CHOP_TICKS)
 		{
 			point = nearest;

@@ -189,11 +189,12 @@ final class ArenaTracker
 	 * @param activity   what the player is doing
 	 * @param roundStart whether a round started on this tick with the player here; joining a running round is
 	 *                   not a start, so the choice follows the player until they use a brazier
+	 * @param waiting    whether this is the wait between rounds
 	 */
-	void update(WorldPoint at, Activity activity, boolean roundStart)
+	void update(WorldPoint at, Activity activity, boolean roundStart, boolean waiting)
 	{
 		player = at;
-		choice.update(at, braziers.keySet(), activity, roundStart);
+		choice.update(at, braziers.keySet(), activity, roundStart, waiting);
 		if (sentToLitBrazier)
 			takeLitBrazierBeside();
 
