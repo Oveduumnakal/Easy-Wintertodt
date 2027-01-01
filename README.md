@@ -138,13 +138,14 @@ shows you what to do: every click is yours.
 
 ## Avoiding double alerts
 
-RuneLite's own plugins can sound for the same events. To hear only this plugin, turn these off:
+Easy Wintertodt replaces RuneLite's own **Wintertodt** plugin, so the two cannot be on together. Starting Easy
+Wintertodt switches the other off, and turning that back on switches Easy Wintertodt off. Other Wintertodt plugins, such
+as Dark Wintertodt, are left alone.
 
-- **Wintertodt:** the damage, full inventory, empty inventory, brazier extinguish and round notifications, and
-  "Show overlay", which shows the same things as our panel
-- **Idle Notifier:** idle animation notifications
+If you update from 1.0 with RuneLite's plugin on, Easy Wintertodt may be off after the first start. Turn it on again once.
 
-If RuneLite's Wintertodt overlay or alerts are on, the plugin says so once in the chat.
+RuneLite's **Idle Notifier** can sound for the same events too. To hear only this plugin, turn off its idle animation
+notifications.
 
 ## Credits
 

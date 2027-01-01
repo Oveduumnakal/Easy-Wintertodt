@@ -18,7 +18,6 @@ setting lowWarmth int 0
 setting needHammer boolean true
 setting notification Notification off
 setting outlineWidth int 3
-setting overlapNoteShown boolean false
 setting roundStartSeconds int 5
 setting showPanel boolean true
 setting showPyromancerHealth boolean true
