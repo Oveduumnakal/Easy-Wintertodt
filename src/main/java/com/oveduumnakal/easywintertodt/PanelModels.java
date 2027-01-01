@@ -57,6 +57,7 @@ final class PanelModels
 			.lobby(lobby)
 			.title(a.getTitle())
 			.line(lobby ? a.getHint() : line(a, points))
+			.shortLine(lobby ? "" : shortLine(a, points))
 			.number(a.getNumber())
 			.tone(a.getTone() == null ? Tone.NEUTRAL : a.getTone())
 			.icon(a.getIcon() == null ? PanelIcon.NONE : a.getIcon())
@@ -97,6 +98,16 @@ final class PanelModels
 			return points + " \u00b7 " + RoundResult.rewards(points);
 
 		return points + " / " + FletchPlan.GOAL;
+	}
+
+	/** The line with the points and rewards without the word "rewards"; empty for every other line. */
+	private static String shortLine(Advice a, int points)
+	{
+		if (!a.getHint()
+			.isEmpty() || points < FletchPlan.GOAL)
+			return "";
+
+		return points + " \u00b7 " + RoundResult.shortRewards(points);
 	}
 
 	private static double share(int points)

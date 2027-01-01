@@ -87,6 +87,7 @@ final class FloatOverlay extends Overlay
 	private static final double PLAYER_WIDTH = 0.7;
 
 	private final Client client;
+	private final EasyWintertodtConfig config;
 	private final ArenaTracker arena;
 	private final Countdown countdown;
 	private final RelightWindow relight;
@@ -106,10 +107,11 @@ final class FloatOverlay extends Overlay
 	private final BarsOverlay bars;
 
 	@Inject
-	FloatOverlay(Client client, PanelPainter painter, ArenaTracker arena, Countdown countdown,
-			RelightWindow relight, StandTile stand, BarsOverlay bars)
+	FloatOverlay(Client client, EasyWintertodtConfig config, PanelPainter painter, ArenaTracker arena,
+			Countdown countdown, RelightWindow relight, StandTile stand, BarsOverlay bars)
 	{
 		this.client = client;
+		this.config = config;
 		this.painter = painter;
 		this.arena = arena;
 		this.countdown = countdown;
@@ -169,6 +171,7 @@ final class FloatOverlay extends Overlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
+		painter.setDanger(config.dangerColor());
 		boolean overRoots = target == Target.ROOTS;
 		FloatModel out = relighting ? FloatModel.relight(relight.left(System.currentTimeMillis())) : null;
 		TileObject outBrazier = out == null ? null : arena.object(Target.MY_BRAZIER);

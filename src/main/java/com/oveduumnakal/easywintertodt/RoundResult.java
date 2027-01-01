@@ -51,8 +51,28 @@ final class RoundResult
 		if (points < FletchPlan.GOAL)
 			return "no reward";
 
+		return count(points) + " rewards" + chance(points);
+	}
+
+	/**
+	 * Returns the same as {@link #rewards} without the word, such as "2 +22%", for where that does not fit.
+	 *
+	 * @param points the points scored, the goal or more
+	 */
+	static String shortRewards(int points)
+	{
+		return count(points) + chance(points);
+	}
+
+	private static int count(int points)
+	{
+		return points / FletchPlan.GOAL + 1;
+	}
+
+	private static String chance(int points)
+	{
 		int percent = points % FletchPlan.GOAL / POINTS_PER_PERCENT;
 
-		return points / FletchPlan.GOAL + 1 + " rewards" + (percent == 0 ? "" : " +" + percent + "%");
+		return percent == 0 ? "" : " +" + percent + "%";
 	}
 }
