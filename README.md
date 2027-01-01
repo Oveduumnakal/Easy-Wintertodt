@@ -119,7 +119,7 @@ shows you what to do: every click is yours.
 - **Click again, step done, 500 reached and danger**
 
   Four short sounds with their own volume, and a test sound when you change it. "Step done" plays when it is time to
-  stop chopping or fletching. "Click again" also plays 5 seconds before a round; "Round-start warning" sets the time,
+  stop chopping or fletching, and when your bag is empty. "Click again" also plays 5 seconds before a round; "Round-start warning" sets the time,
   and 0 turns it off. "Important only" drops the idle sound and keeps the round-start one. A RuneLite notification can
   be sent as well.
 

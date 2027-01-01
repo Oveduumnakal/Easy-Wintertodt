@@ -56,6 +56,9 @@ final class IdleWatch
 	/** The last tick was spent waiting for the brazier. */
 	private boolean waited;
 
+	/** The last tick's step was to light or fix the brazier. */
+	private boolean wasOut;
+
 	/**
 	 * Takes one tick's facts.
 	 *
@@ -104,6 +107,7 @@ final class IdleWatch
 		if (now == Activity.MOVING)
 			work = Activity.IDLE;
 
+		restartWhenFixed(a.getStep());
 		if (stopped)
 		{
 			resume(now, bagChanged);
@@ -131,6 +135,19 @@ final class IdleWatch
 		return true;
 	}
 
+	/** Once the brazier is lit or fixed, by anyone, the next click has only just become possible. */
+	private void restartWhenFixed(Step step)
+	{
+		boolean out = step == Step.RELIGHT || step == Step.REPAIR;
+		if (wasOut && !out)
+		{
+			quietTicks = 0;
+			stillTicks = 0;
+		}
+
+		wasOut = out;
+	}
+
 	/** Whether the player is stopped right now. */
 	boolean isStopped()
 	{
@@ -147,6 +164,7 @@ final class IdleWatch
 		stillTicks = 0;
 		stopped = false;
 		waited = false;
+		wasOut = false;
 	}
 
 	/**

@@ -171,7 +171,7 @@ public class HighlightTest
 	public void oneItemIsOutlinedForEachPart()
 	{
 		BagRoles roles = new BagRoles(id -> id == ItemID.SHARK);
-		roles.start();
+		roles.start(1, -1);
 
 		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
 		assertFalse(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
@@ -184,8 +184,48 @@ public class HighlightTest
 		assertFalse(roles.take(Target.BAG_FOOD, ItemID.KNIFE));
 		assertTrue(roles.take(Target.BAG_FOOD, ItemID.SHARK));
 
-		roles.start();
+		roles.start(1, -1);
 		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+	}
+
+	/** Kindling takes the place of the first root, so only the last one is where it was after every fletch. */
+	@Test
+	public void theLastRootIsOutlinedSoItStaysInPlace()
+	{
+		BagRoles roles = new BagRoles(id -> false);
+		for (int roots = 5; roots > 0; roots--)
+		{
+			roles.start(roots, -1);
+			for (int i = 1; i < roots; i++)
+				assertFalse(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+
+			assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+		}
+	}
+
+	/** After "Use" on one of two items only the other is left to click; a wrong item changes nothing. */
+	@Test
+	public void theItemAlreadyPickedIsNotOutlined()
+	{
+		BagRoles roles = new BagRoles(id -> false);
+		roles.start(1, ItemID.FLETCHING_KNIFE);
+		assertFalse(roles.take(Target.BAG_FLETCH, ItemID.FLETCHING_KNIFE));
+		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+
+		roles.start(1, ItemID.WINT_BRUMA_ROOT);
+		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.KNIFE));
+		assertFalse(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+
+		roles.start(1, ItemID.WINT_HERB);
+		assertTrue(roles.take(Target.BAG_MIX, ItemID.WINT_VIAL));
+		assertFalse(roles.take(Target.BAG_MIX, ItemID.WINT_HERB));
+
+		roles.start(1, ItemID.WINT_BRUMA_KINDLING);
+		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.KNIFE));
+		assertTrue(roles.take(Target.BAG_FLETCH, ItemID.WINT_BRUMA_ROOT));
+
+		roles.start(1, ItemID.WINT_BRUMA_ROOT);
+		assertTrue("dropping is one click", roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_ROOT));
 	}
 
 	/** The root to drop is marked only while the advice is to make space, and follows the next step's setting. */
@@ -207,7 +247,7 @@ public class HighlightTest
 		assertTrue(state.targets().isEmpty());
 
 		BagRoles roles = new BagRoles(id -> false);
-		roles.start();
+		roles.start(1, -1);
 		assertFalse(roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_KINDLING));
 		assertFalse(roles.take(Target.BAG_DROP, ItemID.KNIFE));
 		assertTrue(roles.take(Target.BAG_DROP, ItemID.WINT_BRUMA_ROOT));

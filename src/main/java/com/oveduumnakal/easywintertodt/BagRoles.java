@@ -30,7 +30,9 @@ import java.util.function.IntPredicate;
 
 /**
  * Picks which bag slots are outlined: one item for each part a target needs, so a bag full of roots lights only one.
- * The first matching item drawn takes the part.
+ * The first matching item drawn takes the part, but of the roots it is the last: kindling fills the bag from the front,
+ * so the first root is in another slot after every fletch. Of two items to combine, the one already clicked is left
+ * out.
  */
 final class BagRoles
 {
@@ -58,6 +60,8 @@ final class BagRoles
 
 	private final Set<Part> taken = EnumSet.noneOf(Part.class);
 	private final IntPredicate food;
+	private int rootsToSkip;
+	private int held = -1;
 
 	/**
 	 * Roles for the bag.
@@ -69,10 +73,17 @@ final class BagRoles
 		this.food = food;
 	}
 
-	/** Starts a new frame. */
-	void start()
+	/**
+	 * Starts a new frame.
+	 *
+	 * @param roots the roots in the bag
+	 * @param heldItem the item picked to be used on another; -1 for none
+	 */
+	void start(int roots, int heldItem)
 	{
 		taken.clear();
+		rootsToSkip = Math.max(0, roots - 1);
+		held = heldItem;
 	}
 
 	/**
@@ -86,7 +97,22 @@ final class BagRoles
 	{
 		boolean eaten = target == Target.BAG_FOOD && food.test(itemId);
 		Part part = eaten ? Part.FOOD : partOf(target, itemId);
-		return part != null && taken.add(part);
+		if (part == null || isCombining(target) && part == partOf(target, held))
+			return false;
+
+		if (part == Part.ROOT && rootsToSkip > 0)
+		{
+			rootsToSkip--;
+			return false;
+		}
+
+		return taken.add(part);
+	}
+
+	/** Whether a target is two items to use on each other. */
+	private static boolean isCombining(Target target)
+	{
+		return target == Target.BAG_FLETCH || target == Target.BAG_MIX;
 	}
 
 	/**

@@ -27,7 +27,9 @@ package com.oveduumnakal.easywintertodt;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.Test;
 
@@ -370,5 +372,50 @@ public class AlertCausesTest
 		assertFalse(goal(RoundPhase.ACTIVE, -1));
 		assertTrue(goal(RoundPhase.ACTIVE, 510));
 		assertFalse(goal(RoundPhase.ACTIVE, 510));
+	}
+
+	private boolean emptied(Step step, Activity activity, int roots)
+	{
+		RoundSnapshot s = FaceFixtures.active()
+			.toBuilder()
+			.activity(activity)
+			.roots(roots)
+			.kindling(0)
+			.build();
+
+		return causes.due(s, FaceFixtures.advice(step), false, 5)
+			.contains(AlertCause.BAG_EMPTY);
+	}
+
+	@Test
+	public void feedingTheLastRootComesUpOnce()
+	{
+		for (Step next : new Step[] {Step.CHOP, Step.BURN})
+		{
+			assertFalse(emptied(Step.FEED, Activity.FEEDING, 2));
+			assertFalse(emptied(Step.FEED, Activity.IDLE, 1));
+			assertTrue(emptied(next, Activity.IDLE, 0));
+			assertFalse(emptied(next, Activity.IDLE, 0));
+		}
+	}
+
+	@Test
+	public void anEmptyBagIsSilentAtTheEndAndWithoutFeeding()
+	{
+		emptied(Step.FINISH, Activity.FEEDING, 1);
+		assertFalse("the round is ending", emptied(Step.WAIT, Activity.IDLE, 0));
+		emptied(Step.FEED, Activity.FEEDING, 2);
+		emptied(Step.FEED, Activity.MOVING, 1);
+		assertFalse("dropped on the way", emptied(Step.CHOP, Activity.IDLE, 0));
+	}
+
+	/** The same tick is also a stop, and the sound is the one for a step done, also with "Important only". */
+	@Test
+	public void anEmptyBagSoundsAsAStepDone()
+	{
+		Set<AlertCause> both = EnumSet.of(AlertCause.BAG_EMPTY, AlertCause.IDLE);
+		assertEquals(AlertCause.BAG_EMPTY, AlertPicker.pick(both, SoundLevel.ALL));
+		assertEquals(AlertCause.BAG_EMPTY, AlertPicker.pick(both, SoundLevel.IMPORTANT));
+		assertEquals(Alert.STEP_DONE, AlertCause.BAG_EMPTY.alert());
 	}
 }

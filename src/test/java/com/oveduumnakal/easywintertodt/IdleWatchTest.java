@@ -206,6 +206,35 @@ public class IdleWatchTest
 		assertTrue(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
 	}
 
+	/** As logged: the fixed brazier was out for a while, then lit, and feeding went on a tick or two later. */
+	@Test
+	public void theWaitForALitBrazierIsNotHeldAgainstThePlayer()
+	{
+		RoundSnapshot idle = doing(Activity.IDLE, 2, 7, 15);
+		at(Step.REPAIR, doing(Activity.REPAIRING, 2, 7, 15), false);
+		at(Step.RELIGHT, doing(Activity.REPAIRING, 2, 7, 15), false);
+		for (int i = 0; i < 3; i++)
+			assertFalse(at(Step.RELIGHT, idle, false));
+
+		for (int i = 0; i < 3; i++)
+			assertFalse("lit", at(Step.FEED, idle, false));
+
+		assertTrue(at(Step.FEED, idle, false));
+	}
+
+	/** Being told to light it and doing nothing is still a stop. */
+	@Test
+	public void leavingTheBrazierOutStillSounds()
+	{
+		RoundSnapshot idle = doing(Activity.IDLE, 2, 7, 15);
+		at(Step.REPAIR, doing(Activity.REPAIRING, 2, 7, 15), false);
+		at(Step.RELIGHT, doing(Activity.REPAIRING, 2, 7, 15), false);
+		for (int i = 0; i < 3; i++)
+			assertFalse(at(Step.RELIGHT, idle, false));
+
+		assertTrue(at(Step.RELIGHT, idle, false));
+	}
+
 	/**
 	 * Plays an action whose animation is seen for five ticks and then ends by itself, and gives the ticks from its last
 	 * sign to the sound.

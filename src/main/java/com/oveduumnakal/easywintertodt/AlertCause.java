@@ -42,6 +42,9 @@ enum AlertCause
 	/** The bag is full or the time for chopping is over. */
 	CHOPPED_ENOUGH(Alert.STEP_DONE, "Wintertodt: stop chopping"),
 
+	/** Everything in the bag was fed, and there is time for more. */
+	BAG_EMPTY(Alert.STEP_DONE, "Wintertodt: bag empty, chop more roots"),
+
 	/** The next round is about to start. */
 	ROUND_START(Alert.CLICK_AGAIN, "Wintertodt: the round is about to start"),
 
