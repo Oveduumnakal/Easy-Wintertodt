@@ -82,7 +82,6 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.plugins.itemstats.ItemStatChanges;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -206,7 +205,6 @@ final class DrawnArena
 			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
 			bind(ModelOutlineRenderer.class).toInstance(renderer());
 			bind(EventBus.class).toInstance(bus);
-			bind(PluginManager.class).toInstance(mock(PluginManager.class));
 			bind(EasyWintertodtPlugin.class).toInstance(plugin);
 		}
 	}

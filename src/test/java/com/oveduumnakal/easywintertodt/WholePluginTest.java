@@ -25,6 +25,7 @@
 package com.oveduumnakal.easywintertodt;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -41,7 +42,6 @@ import com.google.inject.Injector;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.mockito.ArgumentCaptor;
 
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -81,19 +81,15 @@ import net.runelite.client.audio.AudioPlayer;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.callback.RenderCallback;
 import net.runelite.client.callback.RenderCallbackManager;
-import net.runelite.client.chat.ChatMessageManager;
-import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.game.ItemManager;
-import net.runelite.client.plugins.PluginManager;
+import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.itemstats.ItemStatChanges;
-import net.runelite.client.plugins.wintertodt.WintertodtConfig;
 import net.runelite.client.plugins.wintertodt.WintertodtPlugin;
-import net.runelite.client.plugins.wintertodt.config.WintertodtNotifyDamage;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
@@ -106,7 +102,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -132,9 +127,6 @@ public class WholePluginTest
 	private final List<RenderCallback> callbacks = new ArrayList<>();
 	private final List<Runnable> later = new ArrayList<>();
 	private final EasyWintertodtPlugin plugin = new EasyWintertodtPlugin();
-	private final ConfigManager configManager = mock(ConfigManager.class);
-	private final PluginManager plugins = mock(PluginManager.class);
-	private final ChatMessageManager chat = mock(ChatMessageManager.class);
 	private final List<Long> delays = new ArrayList<>();
 	private final List<Runnable> waiting = new ArrayList<>();
 	private final List<ScheduledFuture<?>> futures = new ArrayList<>();
@@ -146,7 +138,6 @@ public class WholePluginTest
 	private boolean broken;
 	private boolean healCue = true;
 	private boolean keepFriends;
-	private boolean noteShown;
 	private int volume = 60;
 	private SoundLevel soundLevel = SoundLevel.ALL;
 	private boolean brazierCues = true;
@@ -171,12 +162,6 @@ public class WholePluginTest
 		public SoundLevel soundLevel()
 		{
 			return soundLevel;
-		}
-
-		@Override
-		public boolean overlapNoteShown()
-		{
-			return noteShown;
 		}
 
 		@Override
@@ -265,9 +250,7 @@ public class WholePluginTest
 			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
 			bind(ModelOutlineRenderer.class).toInstance(mock(ModelOutlineRenderer.class));
 			bind(EventBus.class).toInstance(bus);
-			bind(ConfigManager.class).toInstance(configManager);
-			bind(PluginManager.class).toInstance(plugins);
-			bind(ChatMessageManager.class).toInstance(chat);
+			bind(ConfigManager.class).toInstance(mock(ConfigManager.class));
 			bind(EasyWintertodtPlugin.class).toInstance(plugin);
 		}
 	}
@@ -642,79 +625,18 @@ public class WholePluginTest
 		assertEquals(1, sounds);
 	}
 
-	/** RuneLite's Wintertodt plugin, running or not, with these settings. */
-	private void otherWintertodt(boolean active, WintertodtConfig settings)
-	{
-		WintertodtPlugin other = mock(WintertodtPlugin.class);
-		when(plugins.getPlugins()).thenReturn(Collections.singletonList(other));
-		when(plugins.isPluginActive(other)).thenReturn(active);
-		when(configManager.getConfig(WintertodtConfig.class)).thenReturn(settings);
-	}
-
-	/** RuneLite's defaults: the overlay and every notification are on. */
-	private static WintertodtConfig defaults()
-	{
-		return new WintertodtConfig()
-		{
-		};
-	}
-
+	/**
+	 * RuneLite matches the plugins it switches off by their names, so a rename would break this without a word. No
+	 * other plugin is switched off: Dark Wintertodt and the like stay on beside this one.
+	 */
 	@Test
-	public void theOtherPluginIsMentionedOnceAndRemembered()
+	public void onlyRuneLitesWintertodtPluginIsSwitchedOff()
 	{
-		otherWintertodt(true, defaults());
-		lobby();
-		ticks(5);
-
-		ArgumentCaptor<QueuedMessage> said = ArgumentCaptor.forClass(QueuedMessage.class);
-		verify(chat).queue(said.capture());
-		assertEquals(ChatMessageType.CONSOLE, said.getValue()
-				.getType());
-		assertTrue(said.getValue()
-				.getRuneLiteFormattedMessage()
-				.contains("RuneLite's Wintertodt plugin"));
-		verify(configManager).setConfiguration(EasyWintertodtConfig.GROUP, "overlapNoteShown", true);
-	}
-
-	@Test
-	public void nothingIsSaidOutsideTheAreaOrOnceItWasShown()
-	{
-		otherWintertodt(true, defaults());
-		at = new WorldPoint(3200, 3200, 0);
-		ticks(3);
-		verify(chat, never()).queue(any());
-
-		noteShown = true;
-		at = ARENA;
-		lobby();
-		verify(chat, never()).queue(any());
-		verify(configManager, never()).setConfiguration(any(), any(), eq(true));
-	}
-
-	@Test
-	public void nothingIsSaidOrStoredWhenTheOtherPluginIsOffOrQuiet()
-	{
-		otherWintertodt(false, defaults());
-		lobby();
-		at = new WorldPoint(3200, 3200, 0);
-		ticks(1);
-
-		WintertodtConfig quiet = mock(WintertodtConfig.class);
-		when(quiet.notifyCold()).thenReturn(WintertodtNotifyDamage.OFF);
-		when(quiet.notifySnowfall()).thenReturn(WintertodtNotifyDamage.OFF);
-		when(quiet.notifyBrazierDamage()).thenReturn(WintertodtNotifyDamage.OFF);
-		otherWintertodt(true, quiet);
-		at = ARENA;
-		ticks(1);
-		verify(chat, never()).queue(any());
-		verify(configManager, never()).setConfiguration(any(), any(), eq(true));
-
-		when(quiet.roundNotification()).thenReturn(5);
-		at = new WorldPoint(3200, 3200, 0);
-		ticks(1);
-		at = ARENA;
-		ticks(1);
-		verify(chat).queue(any());
+		String real = WintertodtPlugin.class.getAnnotation(PluginDescriptor.class)
+				.name();
+		String[] conflicts = EasyWintertodtPlugin.class.getAnnotation(PluginDescriptor.class)
+				.conflicts();
+		assertEquals(Collections.singletonList(real), Arrays.asList(conflicts));
 	}
 
 	@Test

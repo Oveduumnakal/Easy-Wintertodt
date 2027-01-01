@@ -48,7 +48,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 	name = "Easy Wintertodt",
 	description = "Mass Wintertodt guidance: reach 500 points with the fewest fletches, "
 			+ "then burn roots for Firemaking XP",
-	tags = {"wintertodt", "firemaking", "mass", "bruma", "minigame", "skilling", "helper"}
+	tags = {"wintertodt", "firemaking", "mass", "bruma", "minigame", "skilling", "helper"},
+	conflicts = "Wintertodt"
 )
 public class EasyWintertodtPlugin extends Plugin
 {
@@ -128,9 +129,6 @@ public class EasyWintertodtPlugin extends Plugin
 
 	@Inject
 	private VolumePreview volumePreview;
-
-	@Inject
-	private OverlapNote overlapNote;
 
 	private final StepAdvisor advisor = new StepAdvisor();
 	private final PointsLag pointsLag = new PointsLag();
@@ -251,7 +249,6 @@ public class EasyWintertodtPlugin extends Plugin
 		}
 
 		floatOverlay.setRewards(rewards);
-		overlapNote.visit();
 
 		relightWindow.update(settled, arenaTracker.myBrazierPoint(), System.currentTimeMillis());
 		RoundSnapshot snapshot = settled.toBuilder()
@@ -296,7 +293,6 @@ public class EasyWintertodtPlugin extends Plugin
 	/** Forgets the visit and stops drawing and hiding. Client thread only. */
 	private void forget()
 	{
-		overlapNote.leave();
 		advisor.reset();
 		resultTimer.reset();
 		rewardsEarned.reset();
