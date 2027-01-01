@@ -38,6 +38,7 @@ import java.util.Set;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -317,6 +318,41 @@ public class PanelPainterTest
 		assertNotEquals(dim, bright);
 		Color edge = new Color(bright, true);
 		assertTrue(edge.getRed() > 200 && edge.getBlue() < 130);
+	}
+
+	/** The colour of the ring at a share of the way round, clockwise from the top. */
+	private Color ringAt(PanelModel model, double share)
+	{
+		double angle = 2 * Math.PI * share;
+		BufferedImage image = draw(model, 4, 0);
+
+		return new Color(image.getRGB((int) Math.round(PAD + 4 * (25 + 18 * Math.sin(angle))),
+			(int) Math.round(PAD + 4 * (25 - 18 * Math.cos(angle)))), true);
+	}
+
+	/** Bright up to the points scored, dimmer up to what the bag adds, and dim but green for the rest. */
+	@Test
+	public void theGreenRingFillsTowardsTheNextReward()
+	{
+		PanelModel m = PanelModel.builder()
+			.tone(Tone.SECURED)
+			.secured(true)
+			.solid(0.4)
+			.faint(0.7)
+			.build();
+		Color scored = ringAt(m, 0.2);
+		Color bag = ringAt(m, 0.55);
+		Color rest = ringAt(m, 0.85);
+		for (Color color : new Color[] {scored, bag, rest})
+			assertTrue("green " + color, color.getGreen() > color.getRed() + 15);
+
+		assertTrue(scored + " " + bag, scored.getGreen() > bag.getGreen() + 40);
+		assertTrue(bag + " " + rest, bag.getGreen() > rest.getGreen() + 25);
+
+		Color danger = ringAt(m.toBuilder()
+			.tone(Tone.DANGER)
+			.build(), 0.85);
+		assertFalse("red card " + danger, danger.getGreen() > danger.getRed());
 	}
 
 	@Test

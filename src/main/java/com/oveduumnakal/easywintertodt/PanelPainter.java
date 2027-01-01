@@ -526,7 +526,7 @@ final class PanelPainter
 		}
 
 		if (m.isRing())
-			ring(g, m.getSolid(), m.getFaint(), m.getTone() == Tone.DANGER ? danger : m.isSecured() ? GREEN : AMBER);
+			ring(g, m.getSolid(), m.getFaint(), m.getTone(), m.isSecured());
 
 		icon(g, m.getIcon(), 25, 25, m.isRing() ? 0.68 : 0.95, 1f);
 		text(g, title, TEXT_LEFT, 20, titleFont, TEXT);
@@ -658,7 +658,7 @@ final class PanelPainter
 		if (m.isCheering())
 			cheer(g, pulse(millis));
 
-		ring(g, m.getSolid(), m.getFaint(), m.getTone() == Tone.DANGER ? danger : m.isSecured() ? GREEN : AMBER);
+		ring(g, m.getSolid(), m.getFaint(), m.getTone(), m.isSecured());
 		icon(g, m.getIcon(), 25, 25, 0.68, 1f);
 
 		double room = RIGHT - TEXT_LEFT;
@@ -733,10 +733,16 @@ final class PanelPainter
 		}
 	}
 
-	private static void ring(Graphics2D g, double solid, double faint, Color color)
+	/**
+	 * The way to the next reward. Once the goal is scored the whole circle is a dim green, so it is seen to be green
+	 * also where the way starts again.
+	 */
+	private void ring(Graphics2D g, double solid, double faint, Tone tone, boolean secured)
 	{
+		boolean green = secured && tone != Tone.DANGER;
+		Color color = tone == Tone.DANGER ? danger : secured ? GREEN : AMBER;
 		g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-		g.setColor(FAINT);
+		g.setColor(green ? alpha(GREEN, 55) : FAINT);
 		g.draw(new Ellipse2D.Double(7, 7, 36, 36));
 		arc(g, faint, alpha(color, 120));
 		arc(g, solid, color);

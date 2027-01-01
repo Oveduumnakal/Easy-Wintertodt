@@ -61,8 +61,8 @@ final class PanelModels
 			.number(a.getNumber())
 			.tone(a.getTone() == null ? Tone.NEUTRAL : a.getTone())
 			.icon(a.getIcon() == null ? PanelIcon.NONE : a.getIcon())
-			.solid(known ? share(points) : 0)
-			.faint(known ? share(points + bagPoints) : 0)
+			.solid(known ? share(points, points) : 0)
+			.faint(known ? share(points + bagPoints, points) : 0)
 			.secured(points >= FletchPlan.GOAL)
 			.warmth(warmth)
 			.warmthMark(mark)
@@ -111,9 +111,18 @@ final class PanelModels
 		return points + " \u00b7 " + RoundResult.shortRewards(points);
 	}
 
-	private static double share(int points)
+	/**
+	 * How far points are on the way to the next reward, 0 to 1. Each reward takes as many points as the goal, and the
+	 * way starts again at every one already scored.
+	 *
+	 * @param points the points to place on the way
+	 * @param scored the points scored, which tell the reward
+	 */
+	private static double share(int points, int scored)
 	{
-		return Math.min(1, (double) points / FletchPlan.GOAL);
+		int start = scored / FletchPlan.GOAL * FletchPlan.GOAL;
+
+		return Math.min(1, (double) (points - start) / FletchPlan.GOAL);
 	}
 
 	private static int percent(int value)
