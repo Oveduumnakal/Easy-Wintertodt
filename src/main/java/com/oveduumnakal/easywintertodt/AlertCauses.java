@@ -46,6 +46,10 @@ final class AlertCauses
 
 	private boolean chopping;
 
+	private boolean feeding;
+
+	private int lastFuel;
+
 	private boolean startSounded;
 
 	private boolean potionChecked;
@@ -79,6 +83,9 @@ final class AlertCauses
 		if (choppingEnded(s, a))
 			due.add(AlertCause.CHOPPED_ENOUGH);
 
+		if (bagEmptied(s, a))
+			due.add(AlertCause.BAG_EMPTY);
+
 		if (roundNearlyStarting(s, startSeconds))
 			due.add(AlertCause.ROUND_START);
 
@@ -96,6 +103,8 @@ final class AlertCauses
 		fletching = false;
 		fletchTicks = 0;
 		chopping = false;
+		feeding = false;
+		lastFuel = 0;
 		startSounded = false;
 		potionChecked = false;
 		lastPoints = -1;
@@ -127,7 +136,7 @@ final class AlertCauses
 	}
 
 	/** What the bag calls for, whatever goes before it, so a warmth or heal step never holds a sound back. */
-	private static Step bagStep(Advice a)
+	static Step bagStep(Advice a)
 	{
 		return a.getBagStep() == null ? a.getStep() : a.getBagStep();
 	}
@@ -243,6 +252,32 @@ final class AlertCauses
 		return true;
 	}
 
+	/** The last root or kindling was fed and the advice is to chop more, unlike at the end of a round. */
+	private boolean bagEmptied(RoundSnapshot s, Advice a)
+	{
+		if (s.getPhase() == RoundPhase.UNKNOWN)
+			return false;
+
+		if (s.getPhase() != RoundPhase.ACTIVE)
+		{
+			feeding = false;
+			lastFuel = 0;
+			return false;
+		}
+
+		if (s.getActivity() == Activity.FEEDING)
+			feeding = true;
+		else if (s.getActivity() != null && s.getActivity() != Activity.IDLE)
+			feeding = false;
+
+		int fuel = s.getRoots() + s.getKindling();
+		boolean emptied = feeding && lastFuel > 0 && fuel == 0;
+		lastFuel = fuel;
+		Step step = bagStep(a);
+
+		return emptied && (step == Step.CHOP || step == Step.BURN);
+	}
+
 	/** Whether a step follows chopping, unlike a cue that only interrupts it. */
 	private static boolean isAfterChopping(Step step)
 	{
@@ -251,7 +286,7 @@ final class AlertCauses
 	}
 
 	/** Whether a step comes only once nothing is left to fletch. */
-	private static boolean isDoneFletching(Step step)
+	static boolean isDoneFletching(Step step)
 	{
 		return step == Step.FEED || step == Step.FINISH || step == Step.WAIT_BRAZIER || step == Step.MOVE_BRAZIER;
 	}

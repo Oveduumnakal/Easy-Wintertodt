@@ -113,7 +113,7 @@ public class FloatOverlayTest
 		spawned.setGameObject(brazier);
 		ArenaTracker arena = injector.getInstance(ArenaTracker.class);
 		arena.onGameObjectSpawned(spawned);
-		arena.update(AT, Activity.IDLE, false);
+		arena.update(AT, Activity.IDLE, false, false);
 	}
 
 	/** A camera that looks level at the brazier from a little way off. */

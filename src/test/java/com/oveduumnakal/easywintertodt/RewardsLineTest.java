@@ -24,9 +24,11 @@
  */
 package com.oveduumnakal.easywintertodt;
 
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.geom.AffineTransform;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -166,9 +168,57 @@ public class RewardsLineTest
 		assertTrue(drawn(card(500, "Feed", "12 left", false)).contains("500 \u00b7 2 rewards"));
 	}
 
+	/** From "28 left" down to "1 left" the line keeps its words, its size and its place. */
+	@Test
+	public void countingDownDoesNotChangeTheLine()
+	{
+		for (TextStyle style : TextStyle.values())
+		{
+			painter.setTextStyle(style);
+			for (int points = 500; points < 2000; points += 35)
+			{
+				for (String title : TITLES)
+				{
+					String first = lineOf(points, title, 28);
+					for (int left = 27; left > 0; left--)
+						assertEquals(points + " " + title + " " + left, first, lineOf(points, title, left));
+				}
+			}
+		}
+	}
+
+	/** The line's words, font size and place on the card. */
+	private String lineOf(int points, String title, int left)
+	{
+		List<String> found = new ArrayList<>();
+		float[] size = new float[1];
+		Graphics2D spy = mock(Graphics2D.class, withSettings().stubOnly()
+			.defaultAnswer(call ->
+			{
+				String name = call.getMethod()
+					.getName();
+				if (name.equals("create"))
+					return call.getMock();
+
+				if (name.equals("setFont"))
+					size[0] = ((Font) call.getArgument(0)).getSize2D();
+
+				if (name.equals("drawString") && call.getArgument(0)
+					.toString()
+					.startsWith(points + " "))
+					found.add(size[0] + " " + Arrays.toString(call.getArguments()));
+
+				return name.equals("getTransform") ? new AffineTransform() : null;
+			}));
+		painter.paint(spy, card(points, title, left + " left", false), PanelResize.DEFAULT_SCALE, 0, false);
+
+		return found.toString();
+	}
+
 	/**
 	 * Set against the same card with no short form to fall back on: where that shows the whole line, nothing at all
-	 * is different, and the short form is only there where that cuts the line off.
+	 * is different, and the short form is only there where that cuts the line off. A count of one digit is left out, as
+	 * it gets the line of a count of two: {@link #countingDownDoesNotChangeTheLine}.
 	 */
 	@Test
 	public void whereTheFullLineFitsNothingChanges()
@@ -177,7 +227,7 @@ public class RewardsLineTest
 		{
 			for (String title : TITLES)
 			{
-				for (String number : NUMBERS)
+				for (String number : new String[] {"", "+25", "43%", "28 left"})
 				{
 					for (boolean noPotion : new boolean[] {false, true})
 					{

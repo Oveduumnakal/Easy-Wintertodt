@@ -41,6 +41,21 @@ final class RoundResult
 	}
 
 	/**
+	 * Returns a line such as "612 points, 3 rewards" with the rewards the game has paid, or the one with the chance of
+	 * them while that is not known.
+	 *
+	 * @param points the points scored; -1 when unknown
+	 * @param paid the rewards the round paid; 0 when none are known
+	 */
+	static String line(int points, int paid)
+	{
+		if (points < 0 || paid <= 0)
+			return line(points);
+
+		return points + " points, " + paid + (paid == 1 ? " reward" : " rewards");
+	}
+
+	/**
 	 * Returns the rewards a score earns, such as "2 rewards +22%", where the percentage is the chance of one more. The
 	 * wiki gives two at 500 points and one more for every further 500.
 	 *

@@ -664,7 +664,7 @@ final class PanelPainter
 		double room = RIGHT - TEXT_LEFT;
 		Font numberFont = fit(m.getNumber(), bold, 12f, 9f, 70);
 		String number = clip(m.getNumber(), numberFont, 70);
-		double numberRoom = number.isEmpty() ? 0 : width(number, numberFont) + 6;
+		double numberRoom = number.isEmpty() ? 0 : numberWidth(m, number, numberFont) + 6;
 
 		String line = m.getResult()
 			.isEmpty() ? m.getLine() : m.getResult();
@@ -691,6 +691,23 @@ final class PanelPainter
 		textRight(g, number, numberUp ? TEXT_LEFT + top : RIGHT, numberUp ? 22 : 38, numberFont, color(m.getTone()));
 		if (m.isNoPotion())
 			noPotion(g);
+	}
+
+	/**
+	 * The width kept for the number. Beside the rewards, a count always gets that of two digits, so that the line does
+	 * not change its form or size when "10 left" becomes "9 left".
+	 */
+	private static double numberWidth(PanelModel m, String number, Font font)
+	{
+		int digits = 0;
+		while (digits < number.length() && Character.isDigit(number.charAt(digits)))
+			digits++;
+
+		if (digits == 0 || digits > 2 || m.getShortLine()
+			.isEmpty())
+			return width(number, font);
+
+		return Math.max(width(number, font), width("00" + number.substring(digits), font));
 	}
 
 	/** The potion that is missing, framed like a missing item between rounds but red. */

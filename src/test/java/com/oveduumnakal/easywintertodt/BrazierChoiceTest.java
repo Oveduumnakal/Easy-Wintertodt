@@ -49,18 +49,18 @@ public class BrazierChoiceTest
 	@Test
 	public void followsTheNearestBeforeTheFirstRound()
 	{
-		choice.update(BY_WEST, BOTH, Activity.MOVING, false);
+		choice.update(BY_WEST, BOTH, Activity.MOVING, false, false);
 		assertEquals(WEST, choice.point());
 
-		choice.update(BY_EAST, BOTH, Activity.MOVING, false);
+		choice.update(BY_EAST, BOTH, Activity.MOVING, false, false);
 		assertEquals(EAST, choice.point());
 	}
 
 	@Test
 	public void isLockedWhenTheRoundStarts()
 	{
-		choice.update(BY_WEST, BOTH, Activity.IDLE, true);
-		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, true, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false, false);
 
 		assertEquals(WEST, choice.point());
 	}
@@ -68,8 +68,8 @@ public class BrazierChoiceTest
 	@Test
 	public void feedingAnotherChangesIt()
 	{
-		choice.update(BY_WEST, BOTH, Activity.IDLE, true);
-		choice.update(BY_EAST, BOTH, Activity.FEEDING, false);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, true, false);
+		choice.update(BY_EAST, BOTH, Activity.FEEDING, false, false);
 
 		assertEquals(EAST, choice.point());
 	}
@@ -77,8 +77,8 @@ public class BrazierChoiceTest
 	@Test
 	public void workingFarFromABrazierChangesNothing()
 	{
-		choice.update(BY_WEST, BOTH, Activity.IDLE, true);
-		choice.update(new WorldPoint(1632, 3997, 0), BOTH, Activity.FEEDING, false);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, true, false);
+		choice.update(new WorldPoint(1632, 3997, 0), BOTH, Activity.FEEDING, false, false);
 
 		assertEquals(WEST, choice.point());
 	}
@@ -86,9 +86,9 @@ public class BrazierChoiceTest
 	@Test
 	public void lastRoundsBrazierIsKeptWhileAwayFromAnother()
 	{
-		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
-		choice.update(BY_EAST, BOTH, Activity.IDLE, false);
-		choice.update(new WorldPoint(1629, 3990, 0), BOTH, Activity.IDLE, true);
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, false, false);
+		choice.update(new WorldPoint(1629, 3990, 0), BOTH, Activity.IDLE, true, false);
 
 		assertEquals(WEST, choice.point());
 	}
@@ -96,53 +96,89 @@ public class BrazierChoiceTest
 	@Test
 	public void aStartBesideAnotherBrazierSwitches()
 	{
-		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
-		choice.update(BY_EAST, BOTH, Activity.IDLE, true);
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, true, false);
 
 		assertEquals(EAST, choice.point());
 	}
 
 	@Test
+	public void stoppingBesideAnotherBetweenRoundsSwitches()
+	{
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, false, true);
+
+		assertEquals(EAST, choice.point());
+	}
+
+	@Test
+	public void walkingPastAnotherBetweenRoundsChangesNothing()
+	{
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.MOVING, false, true);
+
+		assertEquals(WEST, choice.point());
+	}
+
+	@Test
+	public void leavingForTheCratesBetweenRoundsKeepsIt()
+	{
+		choice.update(BY_WEST, BOTH, Activity.IDLE, false, true);
+		choice.update(new WorldPoint(1632, 3985, 0), BOTH, Activity.IDLE, false, true);
+
+		assertEquals(WEST, choice.point());
+	}
+
+	@Test
+	public void stoppingBesideAnotherDuringARoundChangesNothing()
+	{
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, false, false);
+
+		assertEquals(WEST, choice.point());
+	}
+
+	@Test
 	public void choppingInAnotherCornerSwitches()
 	{
-		choice.update(BY_WEST, BOTH, Activity.FEEDING, false);
-		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
-		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_WEST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false, false);
 		assertEquals(WEST, choice.point());
 
-		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false, false);
 		assertEquals(EAST, choice.point());
 	}
 
 	@Test
 	public void aStartAwayFromAnyBrazierWaitsForTheFirstUse()
 	{
-		choice.update(new WorldPoint(1629, 3990, 0), BOTH, Activity.MIXING, true);
+		choice.update(new WorldPoint(1629, 3990, 0), BOTH, Activity.MIXING, true, false);
 		assertEquals(WEST, choice.point());
 
-		choice.update(BY_EAST, BOTH, Activity.FLETCHING, false);
+		choice.update(BY_EAST, BOTH, Activity.FLETCHING, false, false);
 		assertEquals(EAST, choice.point());
 
-		choice.update(BY_EAST, BOTH, Activity.FEEDING, false);
-		choice.update(BY_WEST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_EAST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_WEST, BOTH, Activity.CHOPPING, false, false);
 		assertEquals(EAST, choice.point());
 	}
 
 	@Test
 	public void braziersThatLoadLateAreFollowedUntilTheFirstUse()
 	{
-		choice.update(BY_WEST, Collections.emptyList(), Activity.IDLE, true);
+		choice.update(BY_WEST, Collections.emptyList(), Activity.IDLE, true, false);
 		assertNull(choice.point());
 
-		choice.update(BY_WEST, BOTH, Activity.IDLE, false);
-		choice.update(BY_EAST, BOTH, Activity.IDLE, false);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, false, false);
+		choice.update(BY_EAST, BOTH, Activity.IDLE, false, false);
 		assertEquals(EAST, choice.point());
 	}
 
 	@Test
 	public void resetForgetsIt()
 	{
-		choice.update(BY_WEST, BOTH, Activity.IDLE, true);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, true, false);
 		choice.reset();
 
 		assertNull(choice.point());
@@ -151,12 +187,12 @@ public class BrazierChoiceTest
 	@Test
 	public void afterJoiningLateItFollowsUntilABrazierIsUsed()
 	{
-		choice.update(BY_WEST, BOTH, Activity.IDLE, false);
-		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false);
+		choice.update(BY_WEST, BOTH, Activity.IDLE, false, false);
+		choice.update(BY_EAST, BOTH, Activity.CHOPPING, false, false);
 		assertEquals(EAST, choice.point());
 
-		choice.update(BY_EAST, BOTH, Activity.FEEDING, false);
-		choice.update(BY_WEST, BOTH, Activity.MOVING, false);
+		choice.update(BY_EAST, BOTH, Activity.FEEDING, false, false);
+		choice.update(BY_WEST, BOTH, Activity.MOVING, false, false);
 		assertEquals(EAST, choice.point());
 	}
 }

@@ -32,6 +32,7 @@ import static org.junit.Assert.assertEquals;
 public class ResultTimerTest
 {
 	private final ResultTimer timer = new ResultTimer();
+	private int paid;
 
 	@Test
 	public void resultShowsAfterTheRoundAndThenGoesAway()
@@ -74,6 +75,18 @@ public class ResultTimerTest
 		assertEquals(RoundResult.line(40), tick(RoundPhase.WAITING, -1));
 	}
 
+	/** The chance of another reward goes once the game has told how many there were, which can be a tick later. */
+	@Test
+	public void whatTheRoundPaidReplacesTheChance()
+	{
+		tick(RoundPhase.ACTIVE, 890);
+		assertEquals("890 points, 2 rewards +78%", tick(RoundPhase.WAITING, 890));
+		paid = 3;
+		assertEquals("890 points, 3 rewards", tick(RoundPhase.WAITING, 0));
+		paid = 1;
+		assertEquals("890 points, 1 reward", tick(RoundPhase.WAITING, 0));
+	}
+
 	@Test
 	public void leavingForgetsTheRound()
 	{
@@ -88,6 +101,6 @@ public class ResultTimerTest
 		return timer.update(RoundSnapshot.builder()
 				.phase(phase)
 				.points(points)
-				.build());
+				.build(), paid);
 	}
 }

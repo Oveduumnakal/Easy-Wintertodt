@@ -1106,6 +1106,80 @@ public class WholePluginTest
 		ticksAt("Get a tinderbox", 12);
 	}
 
+	/** A hit cancelled the fletching, but its animation plays on: one sound, and the card asks for the click again. */
+	@Test
+	public void fletchingForNothingSoundsOnce()
+	{
+		lobby();
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		round(90, 25);
+		tools(23, 0);
+		ticks(1);
+		int before = sounds;
+		animate(client.getLocalPlayer(), AnimationID.HUMAN_FLETCHING);
+		ticks(ActivityModel.STALL_TICKS + 1);
+		assertEquals("still believed", before, sounds);
+		assertEquals("Fletch", panel().getTitle());
+
+		ticks(1);
+		assertEquals(before + 1, sounds);
+
+		ticks(5);
+		assertEquals("the animation playing on", before + 1, sounds);
+	}
+
+	/** The sound for having fletched enough has just told the player to go, so a hit right after it adds nothing. */
+	@Test
+	public void aHitRightAfterTheLastFletchMakesNoSecondSound()
+	{
+		lobby();
+		spawnBrazier(WintertodtIds.BRAZIER_LIT);
+		round(90, 25);
+		tools(8, 15);
+		animate(client.getLocalPlayer(), AnimationID.HUMAN_FLETCHING);
+		ticks(2);
+		tools(7, 16);
+		ticks(2);
+		assertEquals("Fletch", panel().getTitle());
+		int before = sounds;
+
+		tools(6, 17);
+		ticks(1);
+		assertEquals("Feed", panel().getTitle());
+		assertEquals("fletched enough", before + 1, sounds);
+
+		say(ChatMessageType.GAMEMESSAGE, WintertodtIds.CHAT_COLD);
+		animate(client.getLocalPlayer(), -1);
+		ticks(3);
+		assertEquals("hit", before + 1, sounds);
+
+		ticks(4);
+		assertEquals("still not feeding", before + 2, sounds);
+	}
+
+	/** The next round's brazier is where the player waits, so the outline and the countdown are there before it. */
+	@Test
+	public void waitingBesideAnotherBrazierMakesItTheirs()
+	{
+		WorldPoint other = new WorldPoint(1639, 3998, 0);
+		ArenaTracker arena = injector.getInstance(ArenaTracker.class);
+		spawnUnlitBrazier();
+		spawnBrazier(WintertodtIds.BRAZIER_UNLIT, other);
+		lobby();
+		assertEquals(MINE, arena.myBrazierPoint());
+
+		at = new WorldPoint(1636, 3998, 0);
+		ticks(1);
+		assertEquals("still walking", MINE, arena.myBrazierPoint());
+
+		ticks(1);
+		assertEquals(other, arena.myBrazierPoint());
+
+		at = new WorldPoint(1630, 3985, 0);
+		ticks(2);
+		assertEquals("at the crates", other, arena.myBrazierPoint());
+	}
+
 	/** Once there, the lit brazier is the player's, so a relit old one does not call them back. */
 	@Test
 	public void theLitBrazierTheCardSentThePlayerToBecomesTheirs()

@@ -35,6 +35,11 @@ import java.util.WeakHashMap;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
+import net.runelite.api.Client;
+import net.runelite.api.Item;
+import net.runelite.api.ItemContainer;
+import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
@@ -52,6 +57,7 @@ final class BagOverlay extends WidgetItemOverlay
 	/** How many of the outer pixels fade out. */
 	private static final int FEATHER = 2;
 
+	private final Client client;
 	private final EasyWintertodtConfig config;
 	private final HighlightState highlights;
 	private final ItemManager itemManager;
@@ -62,8 +68,10 @@ final class BagOverlay extends WidgetItemOverlay
 	private double shown;
 
 	@Inject
-	BagOverlay(EasyWintertodtConfig config, HighlightState highlights, ItemManager itemManager, WarmFood food)
+	BagOverlay(Client client, EasyWintertodtConfig config, HighlightState highlights, ItemManager itemManager,
+		WarmFood food)
 	{
+		this.client = client;
 		this.config = config;
 		this.highlights = highlights;
 		this.itemManager = itemManager;
@@ -74,9 +82,31 @@ final class BagOverlay extends WidgetItemOverlay
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		roles.start();
+		roles.start(roots(), held());
 		shown = fade.update(!highlights.isBusy(), System.currentTimeMillis());
 		return super.render(graphics);
+	}
+
+	private int roots()
+	{
+		ItemContainer bag = client.getItemContainer(InventoryID.INV);
+		if (bag == null)
+			return 0;
+
+		int count = 0;
+		for (Item item : bag.getItems())
+			if (item.getId() == WintertodtIds.ROOT)
+				count++;
+
+		return count;
+	}
+
+	/** The item picked with "Use", waiting for the one to use it on; -1 for none. */
+	private int held()
+	{
+		Widget selected = client.isWidgetSelected() ? client.getSelectedWidget() : null;
+
+		return selected == null ? -1 : selected.getItemId();
 	}
 
 	@Override

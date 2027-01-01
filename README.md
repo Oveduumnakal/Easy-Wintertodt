@@ -51,8 +51,9 @@ shows you what to do: every click is yours.
 
   A small card hovers over the roots or the brazier and shows how many are left to chop, fletch or feed. It moves aside
   when it would cover you or the tile to stand on.
-  The last 5 seconds before a round are counted down over your brazier. When it goes out within 6 tiles of you, so are
-  the 2.4 seconds in which you can still start relighting it for the points. From the roots that is hardly ever.
+  The last 5 seconds before a round are counted down over your brazier. To change which one is yours, stop beside
+  another between rounds. When your brazier goes out within 6 tiles of you, the 2.4 seconds in which you can still
+  start relighting it for the points are counted down too. From the roots that is hardly ever.
 
   ![The floating cards](docs/floating-cards.png)
 
@@ -65,7 +66,7 @@ shows you what to do: every click is yours.
   Between rounds every crate you still need is outlined, together with the sprouting roots for potions. Each outline
   goes away as soon as you have the item. The panel also counts your warm clothing, up to the four pieces that help.
 
-  ![The crates and the sprouting roots you still need](docs/game-crates.jpg)
+  ![With no potion yet: the crate and the sprouting roots to make one, in red](docs/game-crates.jpg)
 
   ![The panel between rounds](docs/panel-lobby.png)
 
@@ -119,7 +120,7 @@ shows you what to do: every click is yours.
 - **Click again, step done, 500 reached and danger**
 
   Four short sounds with their own volume, and a test sound when you change it. "Step done" plays when it is time to
-  stop chopping or fletching. "Click again" also plays 5 seconds before a round; "Round-start warning" sets the time,
+  stop chopping or fletching, and when your bag is empty. "Click again" also plays 5 seconds before a round; "Round-start warning" sets the time,
   and 0 turns it off. "Important only" drops the idle sound and keeps the round-start one. A RuneLite notification can
   be sent as well.
 

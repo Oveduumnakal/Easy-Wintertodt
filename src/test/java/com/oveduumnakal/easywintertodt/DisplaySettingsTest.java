@@ -44,6 +44,7 @@ import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.api.widgets.Widget;
 
 import static com.oveduumnakal.easywintertodt.DrawnArena.bounds;
 import static com.oveduumnakal.easywintertodt.DrawnArena.painted;
@@ -385,6 +386,31 @@ public class DisplaySettingsTest
 		assertTrue(painted(game.draw(BagTabOverlay.class)) > 50);
 		game.bagOpen = true;
 		assertEquals("the open bag shows the item itself", 0, painted(game.draw(BagTabOverlay.class)));
+	}
+
+	/** The knife in slot 0 and the last root, in slot 27, until one of them is picked. */
+	@Test
+	public void onlyTheNextClickIsOutlinedInTheBag()
+	{
+		playing(23, 0, 200);
+		assertEquals("Fletch", title());
+		assertTrue(inSlot(0) > 50);
+		assertEquals("the first root", 0, inSlot(5));
+		assertTrue("the last root", inSlot(27) > 50);
+
+		Widget picked = mock(Widget.class);
+		when(picked.getItemId()).thenReturn(ItemID.KNIFE);
+		when(game.client.isWidgetSelected()).thenReturn(true);
+		when(game.client.getSelectedWidget()).thenReturn(picked);
+		assertEquals("the knife is picked", 0, inSlot(0));
+		assertTrue(inSlot(27) > 50);
+	}
+
+	/** The painted pixels in the middle of a bag slot. */
+	private int inSlot(int slot)
+	{
+		return painted(game.draw(BagOverlay.class)
+				.getSubimage(560 + slot % 4 * 42, 250 + slot / 4 * 36, 36, 32));
 	}
 
 	/** "Make space" shows the root to drop, in the open bag and on the closed bag's tab, until there is space. */

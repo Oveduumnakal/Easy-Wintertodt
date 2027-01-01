@@ -265,8 +265,8 @@ public class EasyWintertodtPlugin extends Plugin
 		playerHider.setHidingBars(config.showPyromancerHealth() && snapshot.getPhase() == RoundPhase.WAITING);
 		roundAlerts.onTick(snapshot, advice, activityTracker.isInterrupted());
 
-		String result = resultTimer.update(raw);
 		int earned = rewardsEarned.update(raw.getPhase(), snapshotReader.rewardsOwed());
+		String result = resultTimer.update(raw, earned);
 		boolean shown = advice.getStep() != Step.OUTSIDE;
 		PanelModel card = PanelModels.of(snapshot, advice, settings, roundAlerts.isStopped(), result)
 				.toBuilder()

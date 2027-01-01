@@ -33,15 +33,15 @@ final class ResultTimer
 	private int points = -1;
 	private int left;
 	private boolean active;
-	private String line = "";
 
 	/**
 	 * Takes in one tick.
 	 *
 	 * @param s the tick's facts
+	 * @param paid the rewards the round paid; 0 when none are known
 	 * @return the last round's result while it is to be shown, else empty
 	 */
-	String update(RoundSnapshot s)
+	String update(RoundSnapshot s, int paid)
 	{
 		if (s.getPhase() == RoundPhase.OUTSIDE)
 		{
@@ -63,7 +63,6 @@ final class ResultTimer
 		{
 			active = false;
 			points = Math.max(points, s.getPoints());
-			line = points > 0 ? RoundResult.line(points) : "";
 			left = SHOWN_TICKS;
 		}
 
@@ -72,7 +71,7 @@ final class ResultTimer
 
 		left--;
 
-		return line;
+		return points > 0 ? RoundResult.line(points, paid) : "";
 	}
 
 	/** Forgets everything. */
@@ -81,6 +80,5 @@ final class ResultTimer
 		points = -1;
 		left = 0;
 		active = false;
-		line = "";
 	}
 }
