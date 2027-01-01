@@ -69,9 +69,10 @@ final class SafeTiles
 	 *
 	 * @param object  the tiles the object covers
 	 * @param towards where the player goes next; the closer of two equally safe tiles wins
+	 * @param stay    where the player stands still, kept when no other tile is safer; or {@code null}
 	 * @return the tile, or {@code null} when none can be reached
 	 */
-	Point beside(Rectangle object, Rectangle towards)
+	Point beside(Rectangle object, Rectangle towards, Point stay)
 	{
 		List<Point> tiles = new ArrayList<>();
 		for (int x = object.x; x < object.x + object.width; x++)
@@ -86,7 +87,7 @@ final class SafeTiles
 			add(tiles, object.x + object.width, y);
 		}
 
-		return safest(tiles, towards);
+		return safest(tiles, towards, stay);
 	}
 
 	/**
@@ -94,9 +95,10 @@ final class SafeTiles
 	 *
 	 * @param object  the tiles the object covers
 	 * @param most    the most tiles away
+	 * @param stay    where the player stands still, kept when no other tile is safer; or {@code null}
 	 * @return the tile, or {@code null} when none can be reached
 	 */
-	Point near(Rectangle object, int most)
+	Point near(Rectangle object, int most, Point stay)
 	{
 		List<Point> tiles = new ArrayList<>();
 		for (int x = object.x - most; x < object.x + object.width + most; x++)
@@ -104,7 +106,7 @@ final class SafeTiles
 				if (distance(new Point(x, y), object) >= 2)
 					add(tiles, x, y);
 
-		return safest(tiles, object);
+		return safest(tiles, object, stay);
 	}
 
 	/**
@@ -125,7 +127,7 @@ final class SafeTiles
 		return hits;
 	}
 
-	private Point safest(List<Point> tiles, Rectangle towards)
+	private Point safest(List<Point> tiles, Rectangle towards, Point stay)
 	{
 		Point best = null;
 		for (Point tile : tiles)
@@ -133,6 +135,9 @@ final class SafeTiles
 			if (best == null || isBetter(tile, best, towards))
 				best = tile;
 		}
+
+		if (stay != null && tiles.contains(stay) && exposure(stay.x, stay.y) <= exposure(best.x, best.y))
+			return stay;
 
 		return best;
 	}

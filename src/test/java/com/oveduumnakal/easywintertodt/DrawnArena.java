@@ -494,6 +494,7 @@ final class DrawnArena
 		when(widget.getItemId()).thenReturn(itemId);
 		MenuEntry entry = mock(MenuEntry.class);
 		when(entry.getWidget()).thenReturn(widget);
+		when(entry.getOption()).thenReturn(WintertodtIds.doses(itemId) > 0 ? "Drink" : "Eat");
 		when(menu.getMenuEntries()).thenReturn(new MenuEntry[] {entry});
 	}
 

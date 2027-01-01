@@ -65,6 +65,9 @@ final class StandTile
 	private final ArenaTracker arena;
 	private WorldPoint tile;
 
+	/** Where the player was at the last step that had a tile. */
+	private WorldPoint last;
+
 	@Inject
 	StandTile(Client client, ArenaTracker arena)
 	{
@@ -80,6 +83,8 @@ final class StandTile
 	void update(Step step)
 	{
 		tile = null;
+		WorldPoint before = last;
+		last = null;
 		Place place = placeOf(step);
 		Player player = client.getLocalPlayer();
 		if (place == null || player == null)
@@ -93,10 +98,12 @@ final class StandTile
 				|| maps[view.getPlane()] == null)
 			return;
 
+		last = player.getWorldLocation();
+		boolean standing = last.equals(before);
 		LocalPoint at = player.getLocalLocation();
 		Point from = new Point(at.getSceneX(), at.getSceneY());
 		SafeTiles tiles = new SafeTiles(maps[view.getPlane()].getFlags(), from, arena.brazierTiles());
-		Point best = choose(tiles, place, from, ArenaTracker.tiles((GameObject) roots),
+		Point best = choose(tiles, place, from, standing, ArenaTracker.tiles((GameObject) roots),
 				ArenaTracker.tiles((GameObject) brazier));
 		if (best != null)
 			tile = WorldPoint.fromScene(view, best.x, best.y, view.getPlane());
@@ -112,25 +119,30 @@ final class StandTile
 	void clear()
 	{
 		tile = null;
+		last = null;
 	}
 
 	/**
 	 * Picks the tile for a place.
 	 *
-	 * @param tiles   the tiles around the player
-	 * @param place   where the step is done
-	 * @param from    where the player stands
-	 * @param roots   the tiles of the roots
+	 * @param tiles    the tiles around the player
+	 * @param place    where the step is done
+	 * @param from     where the player is
+	 * @param standing whether the player has stood there since the last tick; their tile then wins over one that is no
+	 *                 safer. A walking player keeps the outline they are heading for
+	 * @param roots    the tiles of the roots
 	 * @param brazier the tiles of the brazier
 	 * @return the tile, or {@code null} when none can be reached
 	 */
-	static Point choose(SafeTiles tiles, Place place, Point from, Rectangle roots, Rectangle brazier)
+	static Point choose(SafeTiles tiles, Place place, Point from, boolean standing, Rectangle roots,
+			Rectangle brazier)
 	{
+		Point stay = standing ? from : null;
 		boolean atRoots = SafeTiles.distance(from, roots) <= SafeTiles.distance(from, brazier);
 		if (place == Place.ROOTS || place == Place.EITHER && atRoots)
-			return tiles.beside(roots, brazier);
+			return tiles.beside(roots, brazier, stay);
 
-		return place == Place.BRAZIER ? tiles.beside(brazier, roots) : tiles.near(brazier, NEAR);
+		return place == Place.BRAZIER ? tiles.beside(brazier, roots, stay) : tiles.near(brazier, NEAR, stay);
 	}
 
 	/**

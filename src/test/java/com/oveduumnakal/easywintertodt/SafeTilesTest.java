@@ -26,14 +26,18 @@ package com.oveduumnakal.easywintertodt;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import org.junit.Test;
 
 import net.runelite.api.CollisionDataFlag;
+import net.runelite.api.coords.WorldPoint;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -91,7 +95,114 @@ public class SafeTilesTest
 
 	private static Point choose(Step step, Point from)
 	{
-		return StandTile.choose(tiles(from), StandTile.placeOf(step), from, ROOTS, BRAZIER);
+		return StandTile.choose(tiles(from), StandTile.placeOf(step), from, false, ROOTS, BRAZIER);
+	}
+
+	/** The south-western map as it is, mirrored east to west, north to south and both: the four corners. */
+	private static final class Corner
+	{
+		private final boolean east;
+		private final boolean north;
+		private final int[][] flags = new int[MAP[0].length()][MAP.length];
+		private final Rectangle roots;
+		private final Rectangle brazier;
+
+		private Corner(boolean east, boolean north)
+		{
+			this.east = east;
+			this.north = north;
+			for (int x = 0; x < flags.length; x++)
+				for (int y = 0; y < MAP.length; y++)
+					if (MAP[MAP.length - 1 - y].charAt(x) == '#')
+						flags[mirrorX(x)][mirrorY(y)] = CollisionDataFlag.BLOCK_MOVEMENT_OBJECT;
+
+			roots = mirror(ROOTS);
+			brazier = mirror(BRAZIER);
+		}
+
+		private int mirrorX(int x)
+		{
+			return east ? flags.length - 1 - x : x;
+		}
+
+		private int mirrorY(int y)
+		{
+			return north ? MAP.length - 1 - y : y;
+		}
+
+		private Rectangle mirror(Rectangle area)
+		{
+			return new Rectangle(east ? flags.length - area.x - area.width : area.x,
+					north ? MAP.length - area.y - area.height : area.y, area.width, area.height);
+		}
+
+		private SafeTiles tiles(Point from)
+		{
+			return new SafeTiles(flags, from, Collections.singletonList(brazier));
+		}
+
+		private Point choose(Step step, Point from, boolean standing)
+		{
+			return StandTile.choose(tiles(from), StandTile.placeOf(step), from, standing, roots, brazier);
+		}
+
+		/** The tiles from which an object can be used: beside it, not at its corners, and not solid. */
+		private List<Point> working(Rectangle object)
+		{
+			List<Point> tiles = new ArrayList<>();
+			for (int x = object.x - 1; x <= object.x + object.width; x++)
+				for (int y = object.y - 1; y <= object.y + object.height; y++)
+				{
+					boolean beside = x >= object.x && x < object.x + object.width;
+					boolean level = y >= object.y && y < object.y + object.height;
+					if (beside != level && flags[x][y] == 0)
+						tiles.add(new Point(x, y));
+				}
+
+			return tiles;
+		}
+	}
+
+	private static List<Corner> corners()
+	{
+		return Arrays.asList(new Corner(false, false), new Corner(true, false), new Corner(false, true),
+				new Corner(true, true));
+	}
+
+	@Test
+	public void anEquallySafeTileIsNotLeftInAnyCorner()
+	{
+		for (Corner corner : corners())
+		{
+			int kept = 0;
+			for (Step step : new Step[] {Step.CHOP, Step.FEED})
+				for (Point from : corner.working(step == Step.CHOP ? corner.roots : corner.brazier))
+				{
+					Point elsewhere = corner.choose(step, from, false);
+					Point chosen = corner.choose(step, from, true);
+					SafeTiles tiles = corner.tiles(from);
+					if (tiles.exposure(from.x, from.y) <= tiles.exposure(elsewhere.x, elsewhere.y))
+					{
+						assertEquals(step + " " + from, from, chosen);
+						kept += from.equals(elsewhere) ? 0 : 1;
+					}
+					else
+					{
+						assertEquals("a less safe tile is left", elsewhere, chosen);
+					}
+				}
+
+			assertTrue("some tile is kept that was left before", kept > 0);
+		}
+	}
+
+	/** A tile that is safe but out of reach of the target is left. */
+	@Test
+	public void aSafeTileThatCannotBeUsedIsLeft()
+	{
+		Point from = at(1617, 3989);
+		Point tile = StandTile.choose(tiles(from), StandTile.placeOf(Step.CHOP), from, true, ROOTS, BRAZIER);
+		assertEquals(at(1619, 3989), tile);
 	}
 
 	/** The wiki: no snow can fall next to the roots, for want of three by three free tiles. */
@@ -144,7 +255,7 @@ public class SafeTilesTest
 		for (int[] column : flags)
 			Arrays.fill(column, CollisionDataFlag.BLOCK_MOVEMENT_OBJECT);
 
-		assertNull(new SafeTiles(flags, alone, Collections.emptyList()).beside(ROOTS, BRAZIER));
+		assertNull(new SafeTiles(flags, alone, Collections.emptyList()).beside(ROOTS, BRAZIER, alone));
 	}
 
 	@Test
@@ -153,5 +264,40 @@ public class SafeTilesTest
 		assertNull(StandTile.placeOf(Step.HEAL));
 		assertNull(StandTile.placeOf(Step.DRINK));
 		assertNull(StandTile.placeOf(Step.READY));
+	}
+
+	/** While the player walks past tiles that would do, the outline stays where it was; it moves once they stop. */
+	@Test
+	public void theTileDoesNotFlipWhileThePlayerWalks()
+	{
+		DrawnArena game = new DrawnArena();
+		game.object(WintertodtIds.BRAZIER_LIT, DrawnArena.MINE);
+		game.object(WintertodtIds.ROOTS, DrawnArena.ROOTS);
+		game.tools(0, 0);
+		game.round(80, 200);
+		game.ticks(2);
+		StandTile stand = game.injector.getInstance(StandTile.class);
+		WorldPoint roots = DrawnArena.ROOTS;
+		WorldPoint outlined = stand.get();
+		assertNotNull(outlined);
+
+		List<WorldPoint> beside = Arrays.asList(roots.dx(-1), roots.dy(1), roots.dx(1), roots.dy(-1));
+		for (WorldPoint step : beside)
+		{
+			game.at = step;
+			game.ticks(1);
+			assertEquals("walking over " + step, outlined, stand.get());
+		}
+
+		WorldPoint other = beside.get(outlined.equals(beside.get(3)) ? 2 : 3);
+		game.at = other;
+		game.ticks(2);
+		assertEquals("standing on a tile just as safe", other, stand.get());
+		game.ticks(3);
+		assertEquals(other, stand.get());
+
+		game.at = other.dx(-6);
+		game.ticks(1);
+		assertEquals("walking away", outlined, stand.get());
 	}
 }
