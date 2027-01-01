@@ -256,7 +256,7 @@ public class EasyWintertodtPlugin extends Plugin
 				FloatModel.anchor(advice), snapshot.getActivity() == Activity.CHOPPING);
 		floatOverlay.setCountdown(config.floatingCount() && snapshot.getPhase() == RoundPhase.WAITING);
 		floatOverlay.setRelight(config.floatingCount() && FloatModel.isRelightCounted(snapshot, settings, advice));
-		pyromancerOverlay.update(shown && snapshot.getPhase() == RoundPhase.ACTIVE);
+		pyromancerOverlay.update(snapshot.getPhase());
 		boolean readable = shown && advice.getStep() != Step.UNREADABLE;
 		warmthBarHider.setHiding(barsOverlay.isShown() && readable && snapshot.getWarmth() >= 0);
 		gameDisplayHider.update(config.hideGameDisplay(), readable && config.showPanel(), raw);

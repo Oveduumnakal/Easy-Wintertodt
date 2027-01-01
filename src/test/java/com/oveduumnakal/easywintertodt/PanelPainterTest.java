@@ -179,7 +179,7 @@ public class PanelPainterTest
 		{
 			BufferedImage image = new BufferedImage(300, 100, BufferedImage.TYPE_INT_ARGB);
 			Graphics2D g = image.createGraphics();
-			painter.paintHealth(g, share, 150, 80, 2, 0);
+			painter.paintHealth(g, share, share < 0.5, 150, 80, 2, 0);
 			g.dispose();
 			for (int y = 0; y < image.getHeight(); y++)
 				for (int x = 0; x < image.getWidth(); x++)
@@ -189,6 +189,37 @@ public class PanelPainterTest
 					assertTrue(share + " at " + x + "," + y, !outside || image.getRGB(x, y) == 0);
 				}
 		}
+	}
+
+	/** Old health is grey and as long as before, so it is not read as what she has now. */
+	@Test
+	public void oldHealthIsGrey()
+	{
+		for (double share : new double[] {0.5, 1})
+		{
+			BufferedImage now = health(share, false);
+			BufferedImage old = health(share, true);
+			int end = (int) (150 - PanelPainter.HEALTH_W + 2 * 6 + 2 * (PanelPainter.HEALTH_W - 12) * share);
+			int row = (int) (80 - 2 * (PanelPainter.HEALTH_H / 2 + PanelPainter.HEALTH_TAIL));
+			for (int x : new int[] {150 - (int) PanelPainter.HEALTH_W + 18, end - 6})
+			{
+				Color warm = new Color(now.getRGB(x, row), true);
+				Color grey = new Color(old.getRGB(x, row), true);
+				assertTrue("colour at " + x, warm.getRed() - warm.getBlue() > 80);
+				assertTrue("grey at " + x, Math.abs(grey.getRed() - grey.getBlue()) < 30 && grey.getRed() > 120);
+			}
+
+			assertEquals(now.getRGB(end + 6, row), old.getRGB(end + 6, row));
+		}
+	}
+
+	private BufferedImage health(double share, boolean old)
+	{
+		BufferedImage image = new BufferedImage(300, 100, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = image.createGraphics();
+		painter.paintHealth(g, share, old, 150, 80, 2, 0);
+		g.dispose();
+		return image;
 	}
 
 	@Test

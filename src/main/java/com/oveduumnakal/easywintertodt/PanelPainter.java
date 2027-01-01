@@ -136,6 +136,9 @@ final class PanelPainter
 	/** The length of that plate's tail. */
 	static final double HEALTH_TAIL = 5;
 
+	/** A pyromancer's health that may no longer be true: no warmth colour, and light enough to read on its plate. */
+	private static final Color OLD_HEALTH = new Color(150, 158, 170);
+
 	/** The width of a bar on the plate above the player's head. */
 	private static final double OVERHEAD_BAR_W = 70;
 
@@ -352,12 +355,14 @@ final class PanelPainter
 	 *
 	 * @param graphics the graphics to draw on; left as it was
 	 * @param share her health, 0 to 1; the bar is empty at 0
+	 * @param old the health may no longer be true, so the bar is grey
 	 * @param tipX where the tail points, across
 	 * @param tipY where the tail points, down
 	 * @param scale the size
 	 * @param aside how far the plate is moved to the right, while its tail still points at the same spot
 	 */
-	void paintHealth(Graphics2D graphics, double share, double tipX, double tipY, double scale, double aside)
+	void paintHealth(Graphics2D graphics, double share, boolean old, double tipX, double tipY, double scale,
+			double aside)
 	{
 		Graphics2D g = (Graphics2D) graphics.create();
 		g.translate(tipX + aside, tipY);
@@ -370,8 +375,8 @@ final class PanelPainter
 		g.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(EDGE);
 		g.draw(shape);
-		bar(g, 6, HEALTH_H / 2, HEALTH_W - 12, share > 0 ? share : -1, blend(WARMTH, share * DEEPER),
-			blend(WARMTH, share));
+		bar(g, 6, HEALTH_H / 2, HEALTH_W - 12, share > 0 ? share : -1,
+			old ? OLD_HEALTH : blend(WARMTH, share * DEEPER), old ? OLD_HEALTH : blend(WARMTH, share));
 		g.dispose();
 	}
 

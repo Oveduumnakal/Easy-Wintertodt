@@ -625,6 +625,215 @@ public class WholePluginTest
 		assertEquals(-1, bar.shown(), 0);
 	}
 
+	/** What the game says of her health, in parts of 30; -1 when it says nothing. */
+	private static void tell(NPC npc, int ratio)
+	{
+		when(npc.getHealthRatio()).thenReturn(ratio);
+		when(npc.getHealthScale()).thenReturn(ratio < 0 ? -1 : 30);
+	}
+
+	/** A round with one pyromancer in view from the wait before it. */
+	private NPC watchedPyromancer()
+	{
+		NPC npc = spawnPyromancer(1, ARENA.getX() + 2);
+		lobby();
+		round(90, 200);
+		ticks(2);
+		return npc;
+	}
+
+	private PyromancerOverlay healthBar()
+	{
+		return injector.getInstance(PyromancerOverlay.class);
+	}
+
+	private void hurt(NPC npc)
+	{
+		tell(npc, 9);
+		ticks(1);
+		tell(npc, -1);
+		ticks(1);
+	}
+
+	private void unreadableTicks(int count)
+	{
+		String energy = texts.remove(InterfaceID.WintStatus.ENERGY_TITLE);
+		ticks(count);
+		texts.put(InterfaceID.WintStatus.ENERGY_TITLE, energy);
+	}
+
+	private void assertBar(double share, boolean old)
+	{
+		assertEquals(share, healthBar().shown(), 1e-9);
+		assertEquals("grey", old, healthBar().old());
+	}
+
+	@Test
+	public void anUnreadableTickKeepsThePyromancersHealth()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+
+		tell(npc, 30);
+		String energy = texts.remove(InterfaceID.WintStatus.ENERGY_TITLE);
+		ticks(1);
+		assertEquals("hidden for the tick", -1, healthBar().shown(), 0);
+		tell(npc, -1);
+		texts.put(InterfaceID.WintStatus.ENERGY_TITLE, energy);
+		ticks(1);
+		assertBar(0.3, false);
+
+		unreadableTicks(20);
+		ticks(1);
+		assertBar(0.3, false);
+	}
+
+	@Test
+	public void aPyromancerBackInViewIsGreyUntilToldOf()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+		bus.post(new NpcDespawned(npc));
+		ticks(2);
+
+		NPC back = spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(5);
+		assertBar(0.3, true);
+
+		tell(back, 24);
+		ticks(1);
+		assertBar(0.8, false);
+		tell(back, -1);
+		ticks(5);
+		assertBar(0.8, false);
+	}
+
+	@Test
+	public void beingToldSheIsDownEndsTheGrey()
+	{
+		NPC npc = watchedPyromancer();
+		bus.post(new NpcDespawned(npc));
+		ticks(2);
+		NPC back = spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(1, true);
+
+		when(back.getId()).thenReturn(WintertodtIds.PYROMANCER_DOWN);
+		bus.post(new NpcChanged(back, null));
+		ticks(1);
+		assertBar(0, false);
+	}
+
+	/** She was down when last seen and stands now: full as before, but that is no news of now. */
+	@Test
+	public void oneWhoGotUpOutOfViewIsGrey()
+	{
+		NPC npc = watchedPyromancer();
+		when(npc.getId()).thenReturn(WintertodtIds.PYROMANCER_DOWN);
+		bus.post(new NpcChanged(npc, null));
+		ticks(1);
+		bus.post(new NpcDespawned(npc));
+		ticks(2);
+
+		spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(1, true);
+	}
+
+	/** Going down and getting up change which NPC she is, not her number, so she stays watched. */
+	@Test
+	public void goingDownAndGettingUpInViewIsNotGrey()
+	{
+		NPC npc = watchedPyromancer();
+		assertBar(1, false);
+		when(npc.getId()).thenReturn(WintertodtIds.PYROMANCER_DOWN);
+		bus.post(new NpcChanged(npc, null));
+		ticks(3);
+		assertBar(0, false);
+
+		when(npc.getId()).thenReturn(WintertodtIds.PYROMANCER);
+		bus.post(new NpcChanged(npc, null));
+		ticks(3);
+		assertBar(1, false);
+	}
+
+	@Test
+	public void oneTickOutOfViewIsNotGrey()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+		for (int i = 0; i < 3; i++)
+		{
+			bus.post(new NpcDespawned(npc));
+			ticks(1);
+			npc = spawnPyromancer(1, ARENA.getX() + 2);
+			ticks(1);
+			assertBar(0.3, false);
+		}
+
+		bus.post(new NpcDespawned(npc));
+		unreadableTicks(1);
+		spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(0.3, false);
+	}
+
+	@Test
+	public void outOfViewWhileTheDisplayIsUnreadableIsStillOutOfView()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+		bus.post(new NpcDespawned(npc));
+		unreadableTicks(2);
+		spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(0.3, true);
+	}
+
+	/** The plugin did not see what happened to her before, so it does not claim to know. */
+	@Test
+	public void oneFirstSeenInMidRoundIsGrey()
+	{
+		lobby();
+		round(90, 200);
+		ticks(2);
+		NPC npc = spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(1, true);
+		tell(npc, 9);
+		ticks(1);
+		assertBar(0.3, false);
+	}
+
+	@Test
+	public void leavingTheArenaInARoundForgetsAndTurnsGrey()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+		at = new WorldPoint(3200, 3200, 0);
+		ticks(1);
+		at = ARENA;
+		ticks(2);
+		assertBar(1, true);
+	}
+
+	@Test
+	public void theNextRoundStartsWithNothingOld()
+	{
+		NPC npc = watchedPyromancer();
+		hurt(npc);
+		bus.post(new NpcDespawned(npc));
+		ticks(2);
+		spawnPyromancer(1, ARENA.getX() + 2);
+		ticks(1);
+		assertBar(0.3, true);
+
+		lobby();
+		round(90, 0);
+		ticks(2);
+		assertBar(1, false);
+	}
+
 	@Test
 	public void aBrazierGoingOutStartsTheCountdown()
 	{
