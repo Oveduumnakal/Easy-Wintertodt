@@ -46,9 +46,10 @@ import net.runelite.client.ui.overlay.OverlayManager;
 /** Shows the next click in a mass Wintertodt game. */
 @PluginDescriptor(
 	name = "Easy Wintertodt",
-	description = "Mass Wintertodt guidance: reach 500 points with the fewest fletches, "
-			+ "then burn roots for Firemaking XP",
-	tags = {"wintertodt", "firemaking", "mass", "bruma", "minigame", "skilling", "helper"},
+	description = "See what to click next and exactly how many roots to fletch for 500 points. "
+			+ "Low warmth and idle alerts. For mass games.",
+	tags = {"wintertodt", "todt", "wt", "firemaking", "fm", "mass", "minigame", "skilling", "bruma", "brazier",
+			"kindling", "pyromancer", "warmth", "crates", "rewards", "helper", "highlight", "timer", "sounds", "idle"},
 	conflicts = "Wintertodt"
 )
 public class EasyWintertodtPlugin extends Plugin
