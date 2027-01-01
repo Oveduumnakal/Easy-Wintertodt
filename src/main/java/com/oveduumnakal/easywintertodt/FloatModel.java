@@ -54,10 +54,10 @@ class FloatModel
 	/** Whether the points ring is drawn around the picture. */
 	boolean ring;
 
-	/** The share of the points goal already scored, 0 to 1. */
+	/** How far the points scored are on the way to the next reward, 0 to 1. The first one is the points goal. */
 	double solid;
 
-	/** The share of the goal covered once the bag is fed, 0 to 1. */
+	/** The same once the bag is fed, 0 to 1. */
 	double faint;
 
 	/** The points goal is scored. */

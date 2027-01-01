@@ -72,8 +72,41 @@ public class PanelModelsTest
 		PanelModel m = of(points(545), FaceFixtures.advice(Step.BURN));
 		assertEquals("545 \u00b7 2 rewards +9%", m.getLine());
 		assertTrue(m.isSecured());
-		assertEquals(1, m.getSolid(), 0);
-		assertEquals(1, m.getFaint(), 0);
+	}
+
+	private static void assertRing(int points, double solid, double faint)
+	{
+		PanelModel m = of(points(points), FaceFixtures.advice(Step.BURN));
+		assertEquals(points + " scored", solid, m.getSolid(), 1e-9);
+		assertEquals(points + " with the bag", faint, m.getFaint(), 1e-9);
+	}
+
+	/** The bag holds 100 points: 5 roots and 2 kindling. */
+	@Test
+	public void theRingStartsAgainAtEveryReward()
+	{
+		assertRing(0, 0, 0.2);
+		assertRing(450, 0.9, 1);
+		assertRing(499, 0.998, 1);
+		assertRing(500, 0, 0.2);
+		assertRing(775, 0.55, 0.75);
+		assertRing(950, 0.9, 1);
+		assertRing(1000, 0, 0.2);
+		assertRing(1250, 0.5, 0.7);
+	}
+
+	/** The ring and the percentage beside it say the same. */
+	@Test
+	public void theRingAgreesWithTheChanceOfOneMoreReward()
+	{
+		for (int points = 505; points < 1500; points += 5)
+		{
+			PanelModel m = of(points(points), FaceFixtures.advice(Step.BURN));
+			int percent = (int) Math.round(m.getSolid() * 100);
+			assertEquals(points + "", percent == 0 ? "" : "+" + percent + "%",
+				m.getShortLine()
+					.replaceAll("^[^+]*", ""));
+		}
 	}
 
 	@Test

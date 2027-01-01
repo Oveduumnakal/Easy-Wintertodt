@@ -22,9 +22,10 @@ shows you what to do: every click is yours.
 
 - **Chop and burn after 500**
 
-  Reaching 500 plays its own sound and turns the ring green, and the knife is left alone. The panel shows the rewards
-  your points are worth so far, how many roots still fit, about how long the round will last, and "Feed now" when it is
-  time to empty your bag.
+  Reaching 500 plays its own sound and turns the ring green, and the knife is left alone. The green ring then fills up
+  again towards the next reward, every further 500 points, with a dimmer part for what is in your bag. The panel shows
+  the rewards your points are worth so far, how many roots still fit, about how long the round will last, and "Feed now"
+  when it is time to empty your bag.
 
   ![Chopping and burning after 500 points](docs/game-burn.jpg)
 
