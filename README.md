@@ -66,7 +66,7 @@ shows you what to do: every click is yours.
   Between rounds every crate you still need is outlined, together with the sprouting roots for potions. Each outline
   goes away as soon as you have the item. The panel also counts your warm clothing, up to the four pieces that help.
 
-  ![The crates and the sprouting roots you still need](docs/game-crates.jpg)
+  ![With no potion yet: the crate and the sprouting roots to make one, in red](docs/game-crates.jpg)
 
   ![The panel between rounds](docs/panel-lobby.png)
 
