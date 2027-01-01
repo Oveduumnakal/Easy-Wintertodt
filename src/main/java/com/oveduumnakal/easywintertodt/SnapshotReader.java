@@ -178,6 +178,7 @@ final class SnapshotReader
 				.inCorner(arena.isInCorner())
 				.inSafeArea(arena.isInSafeArea())
 				.activity(doing)
+				.lapsedTicks(activity.lapsedTicks())
 				.secondsLeft(running ? forecast.secondsLeft() : -1)
 				.forecastMeasured(running && forecast.isMeasured())
 				.build();

@@ -1263,6 +1263,23 @@ public class WholePluginTest
 		assertTrue(hidden.get(InterfaceID.WintStatus.ENERGY));
 	}
 
+	/** Fletching ends by itself: the sound comes after the idle delay of 5 ticks, not 3 ticks later. */
+	@Test
+	public void theIdleSoundFollowsTheDelayFromTheLastAnimation()
+	{
+		lobby();
+		round(90, 100);
+		tools(9, 9);
+		animate(client.getLocalPlayer(), AnimationID.HUMAN_FLETCHING);
+		ticks(2);
+		int before = sounds;
+		animate(client.getLocalPlayer(), -1);
+		ticks(4);
+		assertEquals("too soon", before, sounds);
+		ticks(1);
+		assertEquals(before + 1, sounds);
+	}
+
 	private void say(ChatMessageType type, String text)
 	{
 		ChatMessage message = new ChatMessage();

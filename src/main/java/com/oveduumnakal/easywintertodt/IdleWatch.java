@@ -29,7 +29,8 @@ import java.util.Arrays;
 /**
  * Decides when a stop is worth a sound, once per stop. It is immediate when fletching or feeding is interrupted, or
  * when the action in hand runs out of roots or bag space. Otherwise it takes a number of ticks with no animation,
- * movement or bag change. Nothing counts between rounds, while waiting on purpose, or outside the area.
+ * movement or bag change, counted from the last sign of the action. Nothing counts between rounds, while waiting on
+ * purpose, or outside the area.
  *
  * <p>After a stop, a changed bag, walking or a different action means the player is going again. The animation that
  * was still playing when the stop was noticed does not, so one stop is never reported twice.
@@ -46,6 +47,9 @@ final class IdleWatch
 	private Activity lingering = Activity.IDLE;
 
 	private int quietTicks;
+
+	/** Ticks since the bag last changed or the player last walked. */
+	private int stillTicks;
 
 	private boolean stopped;
 
@@ -90,6 +94,7 @@ final class IdleWatch
 		bag = new int[] {s.getRoots(), s.getKindling(), s.getFreeSlots(), s.getDoses(), s.getUnfinishedPotions(),
 			s.getHerbs()};
 		boolean bagChanged = previous != null && !Arrays.equals(previous, bag);
+		stillTicks = bagChanged || now == Activity.MOVING ? 0 : stillTicks + 1;
 
 		if (isWork(now))
 			work = now;
@@ -113,7 +118,7 @@ final class IdleWatch
 				return false;
 			}
 
-			quietTicks++;
+			quietTicks = Math.max(quietTicks + 1, Math.min(s.getLapsedTicks(), stillTicks));
 			boolean afterFixing = (work == Activity.LIGHTING || work == Activity.REPAIRING)
 				&& s.getRoots() + s.getKindling() > 0;
 			if (quietTicks < Math.max(1, afterFixing ? Math.min(FIXED_TICKS, idleTicks) : idleTicks))
@@ -139,6 +144,7 @@ final class IdleWatch
 		work = Activity.IDLE;
 		lingering = Activity.IDLE;
 		quietTicks = 0;
+		stillTicks = 0;
 		stopped = false;
 		waited = false;
 	}

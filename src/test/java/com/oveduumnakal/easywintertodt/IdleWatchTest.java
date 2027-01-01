@@ -205,4 +205,74 @@ public class IdleWatchTest
 
 		assertTrue(at(Step.FEED, doing(Activity.IDLE, 0, 9, 10), false));
 	}
+
+	/**
+	 * Plays an action whose animation is seen for five ticks and then ends by itself, and gives the ticks from its last
+	 * sign to the sound.
+	 */
+	private int soundAfter(Activity action, int delay)
+	{
+		ActivityModel model = new ActivityModel();
+		for (int i = 1; i <= 30; i++)
+		{
+			model.tick(i <= 5 ? action : null, false, 9, 3, 5, 0, 4);
+			RoundSnapshot s = doing(model.activity(), 9, 3, 5)
+				.toBuilder()
+				.lapsedTicks(model.lapsedTicks())
+				.build();
+			if (watch.update(s, FaceFixtures.advice(Step.FEED), model.isInterrupted(), delay))
+				return i - 5;
+		}
+
+		return -1;
+	}
+
+	@Test
+	public void theDelayCountsFromTheLastSignOfTheAction()
+	{
+		for (int delay : new int[] {4, 5, 6, 12})
+		{
+			watch.reset();
+			assertEquals("delay " + delay, delay, soundAfter(Activity.FEEDING, delay));
+		}
+
+		watch.reset();
+		assertEquals("lit, with something to feed", 4, soundAfter(Activity.LIGHTING, 9));
+	}
+
+	/** Fletching shows itself once in three ticks, so the gaps are no stop. */
+	@Test
+	public void thePausesBetweenFletchesStaySilent()
+	{
+		ActivityModel model = new ActivityModel();
+		for (int i = 0; i < 60; i++)
+		{
+			model.tick(i % 3 == 0 ? Activity.FLETCHING : null, false, 30 - i / 3, i / 3, 0, 0, 4);
+			RoundSnapshot s = doing(model.activity(), 30 - i / 3, i / 3, 0)
+				.toBuilder()
+				.lapsedTicks(model.lapsedTicks())
+				.build();
+			assertFalse("tick " + i, watch.update(s, FaceFixtures.advice(Step.FLETCH), model.isInterrupted(), 4));
+		}
+	}
+
+	/** A bag change while the action is still held counts as a sign of its own. */
+	@Test
+	public void aBagChangeDuringTheGraceStartsTheDelayAgain()
+	{
+		RoundSnapshot held = doing(Activity.CHOPPING, 3, 0, 10);
+		for (int i = 0; i < 3; i++)
+			assertFalse(tick(held));
+
+		RoundSnapshot changed = doing(Activity.CHOPPING, 4, 0, 9);
+		assertFalse(tick(changed));
+		assertFalse(tick(changed));
+		assertFalse(tick(doing(Activity.IDLE, 4, 0, 9)
+			.toBuilder()
+			.lapsedTicks(4)
+			.build()));
+		assertFalse(tick(doing(Activity.IDLE, 4, 0, 9)));
+		assertFalse(tick(doing(Activity.IDLE, 4, 0, 9)));
+		assertTrue(tick(doing(Activity.IDLE, 4, 0, 9)));
+	}
 }

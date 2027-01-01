@@ -48,6 +48,9 @@ final class ActivityModel
 	/** Animations up to this tick are left over from an action that has ended. */
 	private int ignoreUntilTick;
 
+	/** The ticks since the last sign of an action that ran out on this tick. */
+	private int lapsedTicks;
+
 	private boolean pendingInterrupt;
 	private boolean interrupted;
 
@@ -126,6 +129,7 @@ final class ActivityModel
 			int nowDoses)
 	{
 		now++;
+		lapsedTicks = 0;
 		boolean mixed = false;
 		boolean pickup = isPickup(current);
 		if (bagKnown)
@@ -152,7 +156,7 @@ final class ActivityModel
 		else if (moved)
 			activity = Activity.MOVING;
 		else if (activity == Activity.MOVING || now - evidenceTick > GRACE_TICKS)
-			activity = Activity.IDLE;
+			lapse();
 
 		interrupted = pendingInterrupt;
 		pendingInterrupt = false;
@@ -166,6 +170,16 @@ final class ActivityModel
 	Activity activity()
 	{
 		return activity;
+	}
+
+	/**
+	 * How long an action that ran out by itself on the last {@link #tick} had shown no sign.
+	 *
+	 * @return the ticks, or 0 when none ran out on that tick
+	 */
+	int lapsedTicks()
+	{
+		return lapsedTicks;
 	}
 
 	/**
@@ -185,6 +199,7 @@ final class ActivityModel
 		now = 0;
 		evidenceTick = 0;
 		ignoreUntilTick = 0;
+		lapsedTicks = 0;
 		pendingInterrupt = false;
 		interrupted = false;
 		bagKnown = false;
@@ -214,6 +229,15 @@ final class ActivityModel
 	{
 		activity = next;
 		evidenceTick = tick;
+	}
+
+	/** Turns idle once an action has shown no sign for long enough, or once the walking stops. */
+	private void lapse()
+	{
+		if (activity != Activity.MOVING && activity != Activity.IDLE)
+			lapsedTicks = now - evidenceTick;
+
+		activity = Activity.IDLE;
 	}
 
 	/** Ends a real action and flags it; does nothing while idle or walking. */

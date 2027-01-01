@@ -427,6 +427,13 @@ final class PanelPainter
 	 */
 	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale, double aside)
 	{
+		paintFloat(graphics, m, tipX, tipY, scale, aside, System.currentTimeMillis());
+	}
+
+	/** Draws the floating card as it looks at a moment, which matters only while its edge flashes. */
+	void paintFloat(Graphics2D graphics, FloatModel m, double tipX, double tipY, double scale, double aside,
+		long millis)
+	{
 		Font titleFont = fit(m.getTitle(), medium, 11.5f, 9f, FLOAT_ROOM);
 		Font numberFont = fit(m.getNumber(), bold, 16f, 10f, FLOAT_ROOM);
 		String title = clip(m.getTitle(), titleFont, FLOAT_ROOM);
@@ -443,6 +450,13 @@ final class PanelPainter
 		g.setColor(CARD);
 		g.fill(shape);
 		edge(g, shape, shape, m.getTone());
+		if (m.isFlashing())
+		{
+			g.setStroke(new BasicStroke(2.5f));
+			g.setColor(alpha(m.getTone() == Tone.DANGER ? danger : AMBER, (int) Math.round(255 * pulse(millis))));
+			g.draw(shape);
+		}
+
 		if (m.isRing())
 			ring(g, m.getSolid(), m.getFaint(), m.getTone() == Tone.DANGER ? danger : m.isSecured() ? GREEN : AMBER);
 
