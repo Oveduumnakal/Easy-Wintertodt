@@ -99,6 +99,8 @@ public class FloatOverlayTest
 				.toInstance(mock(ClientThread.class));
 			binder.bind(ItemStatChanges.class)
 				.toInstance(mock(ItemStatChanges.class));
+			binder.bind(EasyWintertodtPlugin.class)
+				.toProvider(() -> new EasyWintertodtPlugin());
 		});
 		injector.getInstance(PanelPainter.class)
 			.prepare(Collections.emptyMap());

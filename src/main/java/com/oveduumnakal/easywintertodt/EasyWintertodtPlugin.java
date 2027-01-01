@@ -37,6 +37,8 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -46,7 +48,8 @@ import net.runelite.client.ui.overlay.OverlayManager;
 	name = "Easy Wintertodt",
 	description = "Mass Wintertodt guidance: reach 500 points with the fewest fletches, "
 			+ "then burn roots for Firemaking XP",
-	tags = {"wintertodt", "firemaking", "mass", "bruma", "minigame", "skilling", "helper"}
+	tags = {"wintertodt", "firemaking", "mass", "bruma", "minigame", "skilling", "helper"},
+	conflicts = "Wintertodt"
 )
 public class EasyWintertodtPlugin extends Plugin
 {
@@ -124,6 +127,9 @@ public class EasyWintertodtPlugin extends Plugin
 	@Inject
 	private PanelPainter painter;
 
+	@Inject
+	private VolumePreview volumePreview;
+
 	private final StepAdvisor advisor = new StepAdvisor();
 	private final PointsLag pointsLag = new PointsLag();
 	private final ResultTimer resultTimer = new ResultTimer();
@@ -173,6 +179,7 @@ public class EasyWintertodtPlugin extends Plugin
 		overlayManager.remove(stepPanel);
 		overlayManager.remove(edgeArrow);
 		overlayManager.remove(bagTabOverlay);
+		volumePreview.cancel();
 		playerHider.shutDown();
 		gameDisplayHider.shutDown();
 		arenaTracker.shutDown();
@@ -187,6 +194,19 @@ public class EasyWintertodtPlugin extends Plugin
 	EasyWintertodtConfig provideConfig(ConfigManager configManager)
 	{
 		return configManager.getConfig(EasyWintertodtConfig.class);
+	}
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (EasyWintertodtConfig.GROUP.equals(event.getGroup()) && "volume".equals(event.getKey()))
+			volumePreview.changed();
+	}
+
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		volumePreview.cancel();
 	}
 
 	/** A short connection loss is left out on purpose: the round goes on after it. */
@@ -240,6 +260,7 @@ public class EasyWintertodtPlugin extends Plugin
 		roundLog.log(raw, advice.getStep(), activityTracker.isInterrupted());
 		highlightState.update(advice, snapshot.getActivity(), config.highlightColor(), config.dangerColor(),
 				config.highlightNextStep(), config.highlightSupplies());
+		playerHider.setKeepingFriends(config.keepFriendsVisible());
 		playerHider.setHiding(config.hidePlayers());
 		playerHider.setHidingBars(config.showPyromancerHealth() && snapshot.getPhase() == RoundPhase.WAITING);
 		roundAlerts.onTick(snapshot, advice, activityTracker.isInterrupted());

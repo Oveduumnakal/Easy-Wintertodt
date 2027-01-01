@@ -205,6 +205,7 @@ final class DrawnArena
 			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
 			bind(ModelOutlineRenderer.class).toInstance(renderer());
 			bind(EventBus.class).toInstance(bus);
+			bind(EasyWintertodtPlugin.class).toInstance(plugin);
 		}
 	}
 

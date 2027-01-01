@@ -41,18 +41,31 @@ import static org.junit.Assert.assertTrue;
 public class PlayerHiderTest
 {
 	private final Player me = stub(Player.class, Map.of());
-	private final Player other = stub(Player.class, Map.of());
+	private final Player other = player("stranger");
 	private final NPC myPet = npc(true);
 	private final NPC otherPet = npc(true);
 	private final NPC pyromancer = npc(false);
 	private final PlayerHider hider = new PlayerHider(
 			stub(Client.class, Map.of("getLocalPlayer", me, "getFollower", myPet)), null);
 
+	private static Player player(String relation)
+	{
+		return stub(Player.class, Map.of("isFriend", relation.equals("friend"), "isFriendsChatMember",
+				relation.equals("chat"), "isClanMember", relation.equals("clan")));
+	}
+
+	private static NPC petOf(Player owner)
+	{
+		NPCComposition composition = stub(NPCComposition.class, Map.of("isFollower", true));
+		return stub(NPC.class, Map.of("getComposition", composition, "getInteracting", owner));
+	}
+
 	/** An object that answers the named methods and is equal only to itself. */
 	private static <T> T stub(Class<T> type, Map<String, Object> answers)
 	{
 		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
-				(proxy, method, args) -> answers.get(method.getName())));
+				(proxy, method, args) -> answers.getOrDefault(method.getName(),
+						method.getReturnType() == boolean.class ? false : null)));
 	}
 
 	private static NPC npc(boolean follower)
@@ -77,5 +90,36 @@ public class PlayerHiderTest
 	{
 		assertTrue(hider.addEntity(other, false));
 		assertTrue(hider.addEntity(otherPet, false));
+	}
+
+	@Test
+	public void friendsFriendsChatAndClanAndTheirPetsStayWhenKept()
+	{
+		hider.setHiding(true);
+		hider.setKeepingFriends(true);
+		for (String relation : new String[] {"friend", "chat", "clan"})
+		{
+			Player mate = player(relation);
+			assertTrue(relation, hider.addEntity(mate, false));
+			assertTrue(relation, hider.addEntity(mate, true));
+			assertTrue(relation, hider.addEntity(petOf(mate), false));
+		}
+
+		assertFalse(hider.addEntity(other, false));
+		assertFalse(hider.addEntity(petOf(other), false));
+		assertFalse("a pet facing nobody", hider.addEntity(otherPet, false));
+		assertTrue(hider.addEntity(me, false));
+		assertTrue(hider.addEntity(myPet, false));
+	}
+
+	@Test
+	public void friendsAreHiddenWithTheSettingOff()
+	{
+		hider.setHiding(true);
+		hider.setKeepingFriends(true);
+		hider.setKeepingFriends(false);
+		Player mate = player("friend");
+		assertFalse(hider.addEntity(mate, false));
+		assertFalse(hider.addEntity(petOf(mate), false));
 	}
 }

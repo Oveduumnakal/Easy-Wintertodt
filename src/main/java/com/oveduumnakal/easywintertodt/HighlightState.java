@@ -78,6 +78,9 @@ final class HighlightState
 		danger = cold;
 		noPotion = advice.isNoPotion();
 		targets = shown(advice.getTargets(), advice.getSupplies(), nextStep, supplies);
+		if (advice.getStep() == Step.MAKE_SPACE && nextStep)
+			targets.add(Target.BAG_DROP);
+
 		outlines = shown(advice.getOutlines(), advice.getOutlines(), nextStep, supplies);
 		outlines.removeAll(targets);
 		color = colorOf(advice.getTone(), normal, cold);
@@ -143,7 +146,7 @@ final class HighlightState
 		for (Target target : targets)
 		{
 			if (target == Target.BAG_POTION || target == Target.BAG_FOOD || target == Target.BAG_FLETCH
-					|| target == Target.BAG_MIX)
+					|| target == Target.BAG_MIX || target == Target.BAG_DROP)
 				return target;
 		}
 

@@ -35,6 +35,7 @@ import java.util.List;
 import org.junit.Test;
 
 import net.runelite.api.GameObject;
+import net.runelite.api.MenuAction;
 import net.runelite.api.NPC;
 import net.runelite.api.Perspective;
 import net.runelite.api.Player;
@@ -51,6 +52,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -329,6 +331,51 @@ public class DisplaySettingsTest
 		assertTrue(painted(game.draw(BagTabOverlay.class)) > 50);
 		game.bagOpen = true;
 		assertEquals("the open bag shows the item itself", 0, painted(game.draw(BagTabOverlay.class)));
+	}
+
+	/** "Make space" shows the root to drop, in the open bag and on the closed bag's tab, until there is space. */
+	@Test
+	public void makeSpaceShowsTheRootToDrop()
+	{
+		game.lobby(50);
+		game.carry(26, 0, ItemID.DRAGON_AXE, ItemID.TINDERBOX);
+		game.ticks(1);
+		assertEquals("Make space", title());
+		assertTrue(painted(game.draw(BagOverlay.class)) > 50);
+		assertEquals("the open bag shows the item itself", 0, painted(game.draw(BagTabOverlay.class)));
+		game.bagOpen = false;
+		assertTrue(painted(game.draw(BagTabOverlay.class)) > 50);
+
+		doReturn(false).when(config)
+				.highlightNextStep();
+		game.ticks(1);
+		assertEquals(0, painted(game.draw(BagOverlay.class)));
+		assertEquals(0, painted(game.draw(BagTabOverlay.class)));
+
+		doReturn(true).when(config)
+				.highlightNextStep();
+		game.carry(25, 0, ItemID.DRAGON_AXE, ItemID.TINDERBOX);
+		game.ticks(1);
+		assertEquals("Get ready", title());
+		assertEquals(0, painted(game.draw(BagTabOverlay.class)));
+		game.bagOpen = true;
+		assertEquals(0, painted(game.draw(BagOverlay.class)));
+	}
+
+	@Test
+	public void cardMenuOpensTheSettings()
+	{
+		StepPanel panel = game.injector.getInstance(StepPanel.class);
+		assertSame(game.plugin, panel.getPlugin());
+		assertEquals("Configure", panel.getMenuEntries()
+				.get(0)
+				.getOption());
+		assertEquals(MenuAction.RUNELITE_OVERLAY_CONFIG, panel.getMenuEntries()
+				.get(0)
+				.getMenuAction());
+		assertEquals("the stored place and size keep their name", "EasyWintertodtPanel", panel.getName());
+		assertTrue(panel.isMovable());
+		assertTrue(panel.isResizable());
 	}
 
 	@Test

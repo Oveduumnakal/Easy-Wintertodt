@@ -25,6 +25,7 @@
 package com.oveduumnakal.easywintertodt;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -32,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
@@ -78,10 +81,15 @@ import net.runelite.client.audio.AudioPlayer;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.callback.RenderCallback;
 import net.runelite.client.callback.RenderCallbackManager;
+import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
 import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.game.ItemManager;
+import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.plugins.itemstats.ItemStatChanges;
+import net.runelite.client.plugins.wintertodt.WintertodtPlugin;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.outline.ModelOutlineRenderer;
@@ -93,8 +101,11 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /** The real plugin with a make-believe game: that every part is connected to the next. */
@@ -116,6 +127,9 @@ public class WholePluginTest
 	private final List<RenderCallback> callbacks = new ArrayList<>();
 	private final List<Runnable> later = new ArrayList<>();
 	private final EasyWintertodtPlugin plugin = new EasyWintertodtPlugin();
+	private final List<Long> delays = new ArrayList<>();
+	private final List<Runnable> waiting = new ArrayList<>();
+	private final List<ScheduledFuture<?>> futures = new ArrayList<>();
 
 	private Injector injector;
 	private WorldPoint at = ARENA;
@@ -123,6 +137,9 @@ public class WholePluginTest
 	private int sounds;
 	private boolean broken;
 	private boolean healCue = true;
+	private boolean keepFriends;
+	private int volume = 60;
+	private SoundLevel soundLevel = SoundLevel.ALL;
 	private boolean brazierCues = true;
 	private BarsPosition barsPosition = BarsPosition.UI;
 	private final Map<Integer, SpritePixels> pictures = new HashMap<>();
@@ -133,6 +150,24 @@ public class WholePluginTest
 		public boolean hidePlayers()
 		{
 			return true;
+		}
+
+		@Override
+		public int volume()
+		{
+			return volume;
+		}
+
+		@Override
+		public SoundLevel soundLevel()
+		{
+			return soundLevel;
+		}
+
+		@Override
+		public boolean keepFriendsVisible()
+		{
+			return keepFriends;
 		}
 
 		@Override
@@ -193,6 +228,14 @@ public class WholePluginTest
 			ScheduledExecutorService executor = mock(ScheduledExecutorService.class);
 			doAnswer(call -> ++sounds).when(executor)
 					.execute(any());
+			when(executor.schedule(any(Runnable.class), anyLong(), any(TimeUnit.class))).thenAnswer(call ->
+			{
+				waiting.add(call.getArgument(0));
+				delays.add(call.getArgument(1));
+				ScheduledFuture<?> future = mock(ScheduledFuture.class);
+				futures.add(future);
+				return future;
+			});
 
 			bind(Client.class).toInstance(client);
 			bind(EasyWintertodtConfig.class).toInstance(config);
@@ -207,6 +250,8 @@ public class WholePluginTest
 			bind(ItemStatChanges.class).toInstance(mock(ItemStatChanges.class));
 			bind(ModelOutlineRenderer.class).toInstance(mock(ModelOutlineRenderer.class));
 			bind(EventBus.class).toInstance(bus);
+			bind(ConfigManager.class).toInstance(mock(ConfigManager.class));
+			bind(EasyWintertodtPlugin.class).toInstance(plugin);
 		}
 	}
 
@@ -497,6 +542,103 @@ public class WholePluginTest
 	}
 
 	/** Only the game's own messages count, not what players say. */
+	@Test
+	public void keepingFriendsVisibleWorksFromTheNextTick()
+	{
+		Player friend = mock(Player.class);
+		when(friend.isFriend()).thenReturn(true);
+		lobby();
+		PlayerHider hider = injector.getInstance(PlayerHider.class);
+		assertFalse(hider.addEntity(friend, false));
+
+		keepFriends = true;
+		ticks(1);
+		assertTrue(hider.addEntity(friend, false));
+
+		keepFriends = false;
+		ticks(1);
+		assertFalse(hider.addEntity(friend, false));
+	}
+
+	private void changed(String group, String key)
+	{
+		ConfigChanged event = new ConfigChanged();
+		event.setGroup(group);
+		event.setKey(key);
+		bus.post(event);
+	}
+
+	@Test
+	public void aVolumeChangeSoundsOnceTheValueStaysPut()
+	{
+		changed(EasyWintertodtConfig.GROUP, "volume");
+		changed(EasyWintertodtConfig.GROUP, "volume");
+		assertEquals("nothing while the value is still moving", 0, sounds);
+		assertEquals(2, waiting.size());
+		assertEquals(Long.valueOf(500), delays.get(1));
+		verify(futures.get(0)).cancel(false);
+		verify(futures.get(1), never()).cancel(anyBoolean());
+
+		waiting.get(1)
+				.run();
+		assertEquals(1, sounds);
+	}
+
+	@Test
+	public void startingAndOtherSettingsMakeNoSound()
+	{
+		changed(EasyWintertodtConfig.GROUP, "goal");
+		changed("wintertodt", "volume");
+		assertTrue(waiting.isEmpty());
+		assertEquals(0, sounds);
+	}
+
+	@Test
+	public void aProfileSwitchAndSwitchingOffDropTheWaitingSound()
+	{
+		changed(EasyWintertodtConfig.GROUP, "volume");
+		bus.post(new ProfileChanged());
+		verify(futures.get(0)).cancel(false);
+
+		changed(EasyWintertodtConfig.GROUP, "volume");
+		plugin.shutDown();
+		verify(futures.get(1)).cancel(false);
+		plugin.startUp();
+	}
+
+	@Test
+	public void theSampleIsSilentAtVolumeZeroAndWithSoundsOff()
+	{
+		changed(EasyWintertodtConfig.GROUP, "volume");
+		volume = 0;
+		waiting.get(0)
+				.run();
+		volume = 60;
+		soundLevel = SoundLevel.OFF;
+		waiting.get(0)
+				.run();
+		assertEquals(0, sounds);
+
+		soundLevel = SoundLevel.IMPORTANT;
+		waiting.get(0)
+				.run();
+		assertEquals(1, sounds);
+	}
+
+	/**
+	 * RuneLite matches the plugins it switches off by their names, so a rename would break this without a word. No
+	 * other plugin is switched off: Dark Wintertodt and the like stay on beside this one.
+	 */
+	@Test
+	public void onlyRuneLitesWintertodtPluginIsSwitchedOff()
+	{
+		String real = WintertodtPlugin.class.getAnnotation(PluginDescriptor.class)
+				.name();
+		String[] conflicts = EasyWintertodtPlugin.class.getAnnotation(PluginDescriptor.class)
+				.conflicts();
+		assertEquals(Collections.singletonList(real), Arrays.asList(conflicts));
+	}
+
 	@Test
 	public void publicChatInterruptsNothing()
 	{

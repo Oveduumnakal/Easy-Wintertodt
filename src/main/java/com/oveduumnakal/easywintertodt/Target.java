@@ -67,5 +67,8 @@ enum Target
 	BAG_FLETCH,
 
 	/** The unfinished potion and the herb in the bag. */
-	BAG_MIX
+	BAG_MIX,
+
+	/** A root in the bag to drop, to make space. */
+	BAG_DROP
 }

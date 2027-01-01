@@ -27,6 +27,7 @@ package com.oveduumnakal.easywintertodt;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 
+import net.runelite.api.Actor;
 import net.runelite.api.Client;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
@@ -50,6 +51,8 @@ final class PlayerHider implements RenderCallback
 	private volatile boolean hiding;
 
 	private volatile boolean hidingBars;
+
+	private volatile boolean keepingFriends;
 
 	@Inject
 	PlayerHider(Client client, RenderCallbackManager manager)
@@ -85,6 +88,16 @@ final class PlayerHider implements RenderCallback
 	}
 
 	/**
+	 * Sets whether friends, friends chat members, clan members and their pets stay drawn while others are hidden.
+	 *
+	 * @param keep the setting
+	 */
+	void setKeepingFriends(boolean keep)
+	{
+		keepingFriends = keep;
+	}
+
+	/**
 	 * Turns hiding the game's health bars, hits and words over the pyromancers on or off.
 	 *
 	 * @param hide true only between rounds
@@ -105,9 +118,25 @@ final class PlayerHider implements RenderCallback
 			return true;
 
 		if (renderable instanceof Player)
-			return renderable == client.getLocalPlayer();
+			return renderable == client.getLocalPlayer() || isKept((Player) renderable);
 
-		return !(renderable instanceof NPC) || !isPet((NPC) renderable) || renderable == client.getFollower();
+		return !(renderable instanceof NPC) || !isPet((NPC) renderable) || renderable == client.getFollower()
+				|| isKeptPet((NPC) renderable);
+	}
+
+	private boolean isKept(Player player)
+	{
+		return keepingFriends && (player.isFriend() || player.isFriendsChatMember() || player.isClanMember());
+	}
+
+	/** Unconfirmed in game: a pet is taken to belong to the player it faces, whom it follows. */
+	private boolean isKeptPet(NPC pet)
+	{
+		if (!keepingFriends)
+			return false;
+
+		Actor owner = pet.getInteracting();
+		return owner instanceof Player && isKept((Player) owner);
 	}
 
 	private static boolean isPet(NPC npc)
